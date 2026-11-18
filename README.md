@@ -1,7 +1,7 @@
 # GYM Manager – Hệ Thống Quản Lý Phòng Tập Gym
 
 > Đồ án môn học Công nghệ Phần Mềm – Xây dựng hệ thống quản lý phòng tập gym.
-
+https://docs.google.com/document/d/197QNYJXw51Q7xTcSqx12FNQCC6btSMWyU6VzglMFcJ8/edit?usp=sharing
 ## Mô Tả
 
 Hệ thống quản lý phòng tập gym hỗ trợ 5 vai trò người dùng, bao gồm các chức năng:
@@ -24,13 +24,6 @@ Hệ thống quản lý phòng tập gym hỗ trợ 5 vai trò người dùng, b
 | Phân quyền | 5 vai trò, kiểm tra quyền ở cả route và service |
 | Email bất đồng bộ | Gửi qua hàng đợi Redis, có retry và ghi log |
 
-## Kiến Trúc
-
-```
-Modular Monolith
-
-Route (Blueprint) → Service (Business Logic) → Repository (Data Access) → Model (ORM)
-```
 
 **Nguyên tắc:**
 - Route chỉ nhận request và render template, không chứa logic nghiệp vụ.
@@ -38,7 +31,7 @@ Route (Blueprint) → Service (Business Logic) → Repository (Data Access) → 
 - Repository chỉ truy vấn database.
 - Phân quyền bằng decorator `@roles_required(...)`.
 
-## 🛠️ Công Nghệ
+## Công Nghệ
 
 | Thành phần | Công nghệ |
 |------------|-----------|
@@ -47,7 +40,7 @@ Route (Blueprint) → Service (Business Logic) → Repository (Data Access) → 
 | Session & Queue | Redis |
 | Frontend | HTML, CSS, JavaScript, Bootstrap 5, Chart.js |
 | Validation | marshmallow, Flask-WTF (CSRF) |
-| Email | Flask-Mail (SMTP) |
+| Email | SMTP |
 | Triển khai | Docker Compose |
 
 ## Cấu Trúc Thư Mục
@@ -107,7 +100,7 @@ membership_plans        settings        email_logs
 | `settings` | Cấu hình hệ thống (key-value) |
 | `email_logs` | Log gửi email (PENDING/SENT/FAILED) |
 
-## 🚀 Cài Đặt & Chạy
+## Cài Đặt & Chạy
 
 ### Yêu cầu
 - [Docker](https://www.docker.com/) & Docker Compose
@@ -139,11 +132,9 @@ Mở trình duyệt: [http://localhost:5000](http://localhost:5000)
 ### Chạy không cần Docker (development)
 
 ```bash
-# Cài dependencies
+
 pip install -r requirements.txt
 
-# Cần có MySQL và Redis đang chạy
-# Cập nhật .env: MYSQL_HOST=localhost, REDIS_HOST=localhost
 
 # Chạy migration
 flask db upgrade
