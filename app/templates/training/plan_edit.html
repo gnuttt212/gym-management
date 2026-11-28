@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}Sửa kế hoạch tập #{{ plan.id }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{{ url_for('training.trainer_plans') }}">Kế hoạch tập</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('training.plan_detail', plan_id=plan.id) }}">#{{ plan.id }}</a></li>
+    <li class="breadcrumb-item active">Chỉnh sửa</li>
+  </ol>
+</nav>
+
+<div class="card shadow">
+  <div class="card-header bg-warning text-dark">
+    <h5 class="mb-0">
+      <i class="bi bi-pencil-square"></i> Sửa kế hoạch tập #{{ plan.id }} – {{ plan.member.full_name }}
+    </h5>
+  </div>
+  <div class="card-body">
+    <div class="alert alert-info">
+      <i class="bi bi-info-circle"></i>
+      <strong>BR3:</strong> Tổng số ngày tập không vượt quá <strong>{{ max_days }}</strong> ngày/tuần.
+    </div>
+
+    <form method="POST" id="planForm" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div id="items-container">
+        {% for item in plan.items %}
+        <div class="card mb-3 item-card" data-index="{{ loop.index0 }}">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <strong>Bài tập #{{ loop.index }}</strong>
+            {% if not loop.first %}
+            <button type="button" class="btn btn-sm btn-outline-danger btn-remove-item">
+              <i class="bi bi-x-lg"></i> Xóa
+            </button>
+            {% else %}
+            <button type="button" class="btn btn-sm btn-outline-danger btn-remove-item" style="display:none;">
+              <i class="bi bi-x-lg"></i> Xóa
+            </button>
+            {% endif %}
+          </div>
+          <div class="card-body">
+            <div class="row mb-3">
+              <div class="col-md-4">
+                <label class="form-label">Bài tập</label>
+                <select class="form-select" name="item_{{ loop.index0 }}_exercise_id" required>
+                  <option value="">-- Chọn --</option>
+                  {% for ex in exercises %}
+                  <option value="{{ ex.id }}" {% if ex.id == item.exercise_id %}selected{% endif %}>{{ ex.name }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">Số hiệp (sets)</label>
+                <input type="number" class="form-control" name="item_{{ loop.index0 }}_sets" min="1" max="20" value="{{ item.sets }}" required>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">Số lần/hiệp (reps)</label>
+                <input type="number" class="form-control" name="item_{{ loop.index0 }}_reps" min="1" max="100" value="{{ item.reps_per_set }}" required>
+              </div>
+            </div>
+            <div>
+              <label class="form-label">Các ngày tập trong tuần</label>
+              <div class="d-flex flex-wrap gap-3">
+                {% for d in range(1, 8) %}
+                <div class="form-check">
+                  <input class="form-check-input weekday-check" type="checkbox"
+                         name="item_{{ loop.parent.loop.index0 }}_weekdays" value="{{ d }}"
+                         id="item_{{ loop.parent.loop.index0 }}_day_{{ d }}"
+                         {% if d in item.weekday_list %}checked{% endif %}>
+                  <label class="form-check-label" for="item_{{ loop.parent.loop.index0 }}_day_{{ d }}">
+                    {% if d == 1 %}T2{% elif d == 2 %}T3{% elif d == 3 %}T4{% elif d == 4 %}T5{% elif d == 5 %}T6{% elif d == 6 %}T7{% else %}CN{% endif %}
+                  </label>
+                </div>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="mb-4">
+        <button type="button" class="btn btn-outline-primary" id="btnAddItem">
+          <i class="bi bi-plus-circle"></i> Thêm bài tập
+        </button>
+      </div>
+
+      <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-warning btn-lg">
+          <i class="bi bi-check-circle"></i> Lưu thay đổi
+        </button>
+        <a href="{{ url_for('training.plan_detail', plan_id=plan.id) }}" class="btn btn-secondary btn-lg">Hủy</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+// Dynamic form: add/remove exercise items
+let itemIndex = {{ plan.items|length }};
+
+document.getElementById('btnAddItem').addEventListener('click', function () {
+  const container = document.getElementById('items-container');
+  const idx = itemIndex;
+
+  const exerciseOptions = `{% for ex in exercises %}<option value="{{ ex.id }}">{{ ex.name }}</option>{% endfor %}`;
+  const weekdayChecks = [1,2,3,4,5,6,7].map(d => {
+    const labels = {1:'T2',2:'T3',3:'T4',4:'T5',5:'T6',6:'T7',7:'CN'};
+    return `<div class="form-check">
+      <input class="form-check-input weekday-check" type="checkbox"
+             name="item_${idx}_weekdays" value="${d}" id="item_${idx}_day_${d}">
+      <label class="form-check-label" for="item_${idx}_day_${d}">${labels[d]}</label>
+    </div>`;
+  }).join('');
+
+  const html = `
+  <div class="card mb-3 item-card" data-index="${idx}">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <strong>Bài tập #${idx + 1}</strong>
+      <button type="button" class="btn btn-sm btn-outline-danger btn-remove-item">
+        <i class="bi bi-x-lg"></i> Xóa
+      </button>
+    </div>
+    <div class="card-body">
+      <div class="row mb-3">
+        <div class="col-md-4">
+          <label class="form-label">Bài tập</label>
+          <select class="form-select" name="item_${idx}_exercise_id" required>
+            <option value="">-- Chọn --</option>
+            ${exerciseOptions}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Số hiệp (sets)</label>
+          <input type="number" class="form-control" name="item_${idx}_sets" min="1" max="20" value="3" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Số lần/hiệp (reps)</label>
+          <input type="number" class="form-control" name="item_${idx}_reps" min="1" max="100" value="12" required>
+        </div>
+      </div>
+      <div>
+        <label class="form-label">Các ngày tập trong tuần</label>
+        <div class="d-flex flex-wrap gap-3">${weekdayChecks}</div>
+      </div>
+    </div>
+  </div>`;
+
+  container.insertAdjacentHTML('beforeend', html);
+
+  // Bind remove button
+  const newCard = container.lastElementChild;
+  newCard.querySelector('.btn-remove-item').addEventListener('click', function() {
+    newCard.remove();
+  });
+
+  itemIndex++;
+});
+
+// Bind existing remove buttons
+document.querySelectorAll('.btn-remove-item').forEach(btn => {
+  btn.addEventListener('click', function() {
+    // Don't remove if it's the last item
+    if (document.querySelectorAll('.item-card').length > 1) {
+      this.closest('.item-card').remove();
+    }
+  });
+});
+</script>
+{% endblock %}

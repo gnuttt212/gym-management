@@ -48,6 +48,28 @@ class BillingService:
         """Return all invoices for a specific member."""
         return self.invoice_repo.find_by_member(member_id)
 
+    def get_billing_stats(self) -> dict:
+        """Return billing summary statistics for the dashboard."""
+        all_invoices = self.invoice_repo.find_all()
+        total_count = len(all_invoices)
+        paid_count = sum(1 for inv in all_invoices if inv.status == 'PAID')
+        unpaid_count = total_count - paid_count
+        total_revenue = sum(
+            float(inv.price_snapshot) for inv in all_invoices
+            if inv.status == 'PAID'
+        )
+        total_pending = sum(
+            float(inv.price_snapshot) for inv in all_invoices
+            if inv.status == 'UNPAID'
+        )
+        return {
+            'total_count': total_count,
+            'paid_count': paid_count,
+            'unpaid_count': unpaid_count,
+            'total_revenue': total_revenue,
+            'total_pending': total_pending,
+        }
+
     def confirm_payment(self, invoice_id: int, payment_method: str,
                         cashier_id: int) -> Invoice:
         """Confirm payment for an invoice.

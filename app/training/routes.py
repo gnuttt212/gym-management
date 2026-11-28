@@ -70,6 +70,18 @@ def exercise_delete(exercise_id):
 
 # ── Workout Plans (TRAINER) ──────────────────────────────────────
 
+@training_bp.route('/')
+@roles_required('ADMIN')
+def admin_overview():
+    """Admin overview – list all workout plans across all trainers."""
+    from app.models.workout_plan import WorkoutPlan
+    from app.models.trainer import Trainer
+    plans = WorkoutPlan.query.order_by(WorkoutPlan.created_at.desc()).all()
+    trainers = Trainer.query.all()
+    return render_template('training/admin_overview.html',
+                           plans=plans, trainers=trainers)
+
+
 @training_bp.route('/plans')
 @roles_required('TRAINER')
 def trainer_plans():
@@ -179,6 +191,61 @@ def plan_detail(plan_id):
 
     return render_template('training/plan_detail.html', plan=plan,
                            weekday_name=training_service.weekday_name)
+
+
+@training_bp.route('/plans/<int:plan_id>/edit', methods=['GET', 'POST'])
+@roles_required('TRAINER')
+def plan_edit(plan_id):
+    """Edit a workout plan – replace exercise items."""
+    user_id = session.get('user_id')
+    try:
+        trainer = training_service.get_trainer_by_user_id(user_id)
+        plan = training_service.get_plan_by_id(plan_id)
+    except ValueError as e:
+        flash(str(e), 'danger')
+        return redirect(url_for('training.trainer_plans'))
+
+    if plan.trainer_id != trainer.id:
+        flash('Bạn không có quyền sửa kế hoạch này.', 'danger')
+        return redirect(url_for('training.trainer_plans'))
+
+    exercises = training_service.get_exercises(active_only=True)
+    max_days = training_service.get_max_days_per_week()
+
+    if request.method == 'POST':
+        items_data = []
+        i = 0
+        while True:
+            exercise_id = request.form.get(f'item_{i}_exercise_id')
+            if exercise_id is None:
+                break
+            sets = request.form.get(f'item_{i}_sets', type=int, default=0)
+            reps = request.form.get(f'item_{i}_reps', type=int, default=0)
+            weekdays = request.form.getlist(f'item_{i}_weekdays')
+            weekdays_str = ','.join(weekdays) if weekdays else ''
+
+            items_data.append({
+                'exercise_id': int(exercise_id),
+                'sets': sets,
+                'reps_per_set': reps,
+                'weekdays': weekdays_str,
+            })
+            i += 1
+
+        try:
+            training_service.update_workout_plan(
+                trainer_id=trainer.id,
+                plan_id=plan.id,
+                items_data=items_data,
+            )
+            flash(f'Đã cập nhật kế hoạch tập #{plan.id}!', 'success')
+            return redirect(url_for('training.plan_detail', plan_id=plan.id))
+        except ValueError as e:
+            flash(str(e), 'danger')
+
+    return render_template('training/plan_edit.html',
+                           plan=plan, exercises=exercises,
+                           max_days=max_days)
 
 
 @training_bp.route('/plans/<int:plan_id>/delete', methods=['POST'])

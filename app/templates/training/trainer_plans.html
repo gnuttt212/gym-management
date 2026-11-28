@@ -77,13 +77,17 @@
                 <td>{{ p.created_at.strftime('%d/%m/%Y %H:%M') if p.created_at else '—' }}</td>
                 <td>
                   <a href="{{ url_for('training.plan_detail', plan_id=p.id) }}"
-                     class="btn btn-sm btn-outline-primary">
+                     class="btn btn-sm btn-outline-primary" title="Xem">
                     <i class="bi bi-eye"></i>
+                  </a>
+                  <a href="{{ url_for('training.plan_edit', plan_id=p.id) }}"
+                     class="btn btn-sm btn-outline-warning" title="Sửa">
+                    <i class="bi bi-pencil"></i>
                   </a>
                   <form method="POST" action="{{ url_for('training.plan_delete', plan_id=p.id) }}"
                         class="d-inline" onsubmit="return confirm('Xóa kế hoạch này?');">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Xóa">
                       <i class="bi bi-trash"></i>
                     </button>
                   </form>
