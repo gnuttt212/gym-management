@@ -28,6 +28,8 @@ from app.models.setting import Setting
 
 def seed():
     """Insert seed data into database."""
+    print('Ensuring all tables exist...')
+    db.create_all()
     print('Seeding database...')
 
     # ── Users (password: 123456 for all) ──────────────────────────────────

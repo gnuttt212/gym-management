@@ -1,12 +1,3 @@
-"""Subscription service – business logic for membership subscriptions.
-
-BR1: end_date = start_date + plan.duration_months (using dateutil.relativedelta).
-     A member is 'active' when date.today() <= end_date.
-
-Renewal: creates a NEW Subscription row for the same member (does NOT create
-         a new member record).
-"""
-
 from datetime import date
 from dateutil.relativedelta import relativedelta
 
@@ -67,7 +58,6 @@ class SubscriptionService:
         if start_date is None:
             start_date = date.today()
 
-        # BR1: Calculate end_date based on plan duration
         end_date = self.calculate_end_date(start_date, plan.duration_months)
 
         subscription = self.sub_repo.create(
@@ -95,15 +85,9 @@ class SubscriptionService:
 
     def renew_subscription(self, member_id: int,
                            plan_id: int) -> Subscription:
-        """Renew a member's subscription.
-
-        Creates a new Subscription row (does NOT create a new member).
-        If the member still has an active subscription, the new one
-        starts from the day after the current one expires.
-        """
+        
         plan = self.get_plan_by_id(plan_id)
 
-        # If currently active, new sub starts after current one ends
         active = self.get_active_subscription(member_id)
         if active and active.end_date >= date.today():
             start_date = active.end_date + relativedelta(days=1)

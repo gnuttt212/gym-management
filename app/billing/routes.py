@@ -21,8 +21,22 @@ def invoice_list():
         invoices = billing_service.get_unpaid_invoices()
     else:
         invoices = billing_service.get_all_invoices()
+    stats = billing_service.get_billing_stats()
     return render_template('billing/list.html',
-                           invoices=invoices, status_filter=status_filter)
+                           invoices=invoices, status_filter=status_filter,
+                           stats=stats)
+
+
+@billing_bp.route('/<int:invoice_id>')
+@roles_required('ADMIN', 'CASHIER')
+def invoice_detail(invoice_id):
+    """View invoice detail with subscription and member info."""
+    try:
+        invoice = billing_service.get_invoice_by_id(invoice_id)
+    except ValueError as e:
+        flash(str(e), 'danger')
+        return redirect(url_for('billing.invoice_list'))
+    return render_template('billing/detail.html', invoice=invoice)
 
 
 @billing_bp.route('/<int:invoice_id>/pay', methods=['POST'])
@@ -35,6 +49,7 @@ def confirm_payment(invoice_id):
     try:
         billing_service.confirm_payment(invoice_id, payment_method, cashier_id)
         flash('Thanh toán thành công!', 'success')
+        return redirect(url_for('billing.invoice_detail', invoice_id=invoice_id))
     except ValueError as e:
         flash(str(e), 'danger')
 

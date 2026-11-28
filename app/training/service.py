@@ -207,6 +207,116 @@ class TrainingService:
         self.plan_repo.delete(plan)
         db.session.commit()
 
+    def update_workout_plan(self, trainer_id: int, plan_id: int,
+                            items_data: list[dict]) -> WorkoutPlan:
+        """Update a workout plan – replaces all items.
+
+        BR3: Validate total distinct weekdays <= max_days_per_week.
+        Only the owning trainer can update.
+        """
+        plan = self.get_plan_by_id(plan_id)
+        if plan.trainer_id != trainer_id:
+            raise ValueError('Bạn chỉ có thể sửa kế hoạch do mình tạo.')
+
+        if not items_data:
+            raise ValueError('Kế hoạch phải có ít nhất 1 bài tập.')
+
+        # Validate each item and collect all weekdays
+        all_weekdays = set()
+        validated_items = []
+        for item in items_data:
+            exercise = self.exercise_repo.find_by_id(item.get('exercise_id'))
+            if exercise is None or not exercise.is_active:
+                raise ValueError(
+                    f"Bài tập ID={item.get('exercise_id')} không tồn tại hoặc đã bị xóa."
+                )
+
+            sets = item.get('sets', 0)
+            reps = item.get('reps_per_set', 0)
+            if sets < 1 or sets > 20:
+                raise ValueError('Số hiệp phải từ 1 đến 20.')
+            if reps < 1 or reps > 100:
+                raise ValueError('Số lần/hiệp phải từ 1 đến 100.')
+
+            weekdays_str = item.get('weekdays', '')
+            weekday_nums = self._parse_weekdays(weekdays_str)
+            all_weekdays.update(weekday_nums)
+
+            validated_items.append({
+                'exercise_id': exercise.id,
+                'sets': sets,
+                'reps_per_set': reps,
+                'weekdays': ','.join(str(d) for d in sorted(weekday_nums)),
+            })
+
+        # BR3: Check total distinct weekdays against max_days_per_week
+        max_days = self.get_max_days_per_week()
+        if len(all_weekdays) > max_days:
+            raise ValueError(
+                f'Tổng số ngày tập ({len(all_weekdays)}) vượt quá '
+                f'giới hạn {max_days} ngày/tuần (BR3).'
+            )
+
+        # Replace all items
+        self.plan_repo.update_items(plan, validated_items)
+        db.session.commit()
+        return plan
+
+    def update_workout_plan(self, trainer_id: int, plan_id: int,
+                            items_data: list[dict]) -> WorkoutPlan:
+        """Update a workout plan – replaces all items.
+
+        BR3: Validate total distinct weekdays <= max_days_per_week.
+        Only the owning trainer can update.
+        """
+        plan = self.get_plan_by_id(plan_id)
+        if plan.trainer_id != trainer_id:
+            raise ValueError('Bạn chỉ có thể sửa kế hoạch do mình tạo.')
+
+        if not items_data:
+            raise ValueError('Kế hoạch phải có ít nhất 1 bài tập.')
+
+        # Validate each item and collect all weekdays
+        all_weekdays = set()
+        validated_items = []
+        for item in items_data:
+            exercise = self.exercise_repo.find_by_id(item.get('exercise_id'))
+            if exercise is None or not exercise.is_active:
+                raise ValueError(
+                    f"Bài tập ID={item.get('exercise_id')} không tồn tại hoặc đã bị xóa."
+                )
+
+            sets = item.get('sets', 0)
+            reps = item.get('reps_per_set', 0)
+            if sets < 1 or sets > 20:
+                raise ValueError('Số hiệp phải từ 1 đến 20.')
+            if reps < 1 or reps > 100:
+                raise ValueError('Số lần/hiệp phải từ 1 đến 100.')
+
+            weekdays_str = item.get('weekdays', '')
+            weekday_nums = self._parse_weekdays(weekdays_str)
+            all_weekdays.update(weekday_nums)
+
+            validated_items.append({
+                'exercise_id': exercise.id,
+                'sets': sets,
+                'reps_per_set': reps,
+                'weekdays': ','.join(str(d) for d in sorted(weekday_nums)),
+            })
+
+        # BR3: Check total distinct weekdays
+        max_days = self.get_max_days_per_week()
+        if len(all_weekdays) > max_days:
+            raise ValueError(
+                f'Tổng số ngày tập ({len(all_weekdays)}) vượt quá '
+                f'giới hạn {max_days} ngày/tuần (BR3).'
+            )
+
+        # Replace all items
+        self.plan_repo.update_items(plan, validated_items)
+        db.session.commit()
+        return plan
+
     @staticmethod
     def _parse_weekdays(weekdays_str: str) -> set[int]:
         """Parse weekdays string (e.g. '1,3,5') into a set of ints.

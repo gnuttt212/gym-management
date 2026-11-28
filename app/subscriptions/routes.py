@@ -50,13 +50,10 @@ def walk_in_register():
         }
 
         try:
-            # Validate
             validated = _walkin_schema.load(data)
 
             plan = sub_service.get_plan_by_id(validated['plan_id'])
 
-            # ── ONE TRANSACTION: member + subscription + invoice ──
-            # 1. Create member (user_id=NULL for walk-in)
             member = member_service.create_member({
                 'full_name': validated['full_name'],
                 'gender': validated['gender'],
@@ -64,24 +61,20 @@ def walk_in_register():
                 'phone': validated['phone'],
                 'email': validated.get('email'),
             })
-            db.session.flush()  # Get member.id
+            db.session.flush()  
 
-            # 2. Create subscription (BR1: auto-calculates end_date)
             subscription = sub_service.create_subscription(
                 member_id=member.id, plan_id=plan.id
             )
-            db.session.flush()  # Get subscription.id
+            db.session.flush()  
 
-            # 3. Create invoice (BR2: snapshot current plan price)
             invoice = billing_service.create_invoice(
                 subscription_id=subscription.id,
                 price_snapshot=float(plan.price)
             )
 
-            # Commit all in one transaction
             db.session.commit()
 
-            # Send email notification (BR5: async, won't cancel registration)
             if member.email:
                 notification_service.send_registration_email(
                     to_email=member.email,
@@ -127,18 +120,15 @@ def renew(member_id):
         try:
             plan = sub_service.get_plan_by_id(plan_id)
 
-            # Create new subscription (renewal logic in service)
             subscription = sub_service.renew_subscription(member.id, plan.id)
             db.session.flush()
 
-            # Create invoice (BR2)
             billing_service.create_invoice(
                 subscription_id=subscription.id,
                 price_snapshot=float(plan.price)
             )
             db.session.commit()
 
-            # Email notification (BR5)
             if member.email:
                 notification_service.send_registration_email(
                     to_email=member.email,

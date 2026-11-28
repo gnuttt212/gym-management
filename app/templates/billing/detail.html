@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}Hóa đơn #{{ invoice.id }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{{ url_for('billing.invoice_list') }}">Hóa đơn</a></li>
+    <li class="breadcrumb-item active">Hóa đơn #{{ invoice.id }}</li>
+  </ol>
+</nav>
+
+<div class="row">
+  <!-- Invoice Info -->
+  <div class="col-lg-8 mb-4">
+    <div class="card shadow">
+      <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="bi bi-receipt"></i> Hóa đơn #{{ invoice.id }}</h5>
+        {% if invoice.status == 'PAID' %}
+          <span class="badge bg-success fs-6">Đã thanh toán</span>
+        {% else %}
+          <span class="badge bg-warning text-dark fs-6">Chưa thanh toán</span>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        <div class="row mb-3">
+          <div class="col-md-6">
+            <h6 class="text-muted">Thông tin hội viên</h6>
+            {% if invoice.subscription and invoice.subscription.member %}
+              {% set member = invoice.subscription.member %}
+              <p class="mb-1"><strong>Họ tên:</strong> 
+                <a href="{{ url_for('members.member_detail', member_id=member.id) }}">{{ member.full_name }}</a>
+              </p>
+              <p class="mb-1"><strong>SĐT:</strong> {{ member.phone }}</p>
+              <p class="mb-1"><strong>Email:</strong> {{ member.email or '—' }}</p>
+            {% else %}
+              <p class="text-muted">Không có thông tin</p>
+            {% endif %}
+          </div>
+          <div class="col-md-6">
+            <h6 class="text-muted">Thông tin gói tập</h6>
+            {% if invoice.subscription %}
+              {% set sub = invoice.subscription %}
+              <p class="mb-1"><strong>Gói:</strong> {{ sub.plan.name if sub.plan else '—' }}</p>
+              <p class="mb-1"><strong>Thời hạn:</strong> {{ sub.start_date.strftime('%d/%m/%Y') }} → {{ sub.end_date.strftime('%d/%m/%Y') }}</p>
+              <p class="mb-1"><strong>Thời lượng:</strong> {{ sub.plan.duration_months if sub.plan else '—' }} tháng</p>
+            {% else %}
+              <p class="text-muted">Không có thông tin</p>
+            {% endif %}
+          </div>
+        </div>
+
+        <hr>
+
+        <div class="row">
+          <div class="col-md-6">
+            <h6 class="text-muted">Chi tiết thanh toán</h6>
+            <table class="table table-sm">
+              <tr>
+                <td>Số tiền:</td>
+                <td class="text-end"><strong class="fs-5 text-primary">{{ '{:,.0f}'.format(invoice.price_snapshot) }}đ</strong></td>
+              </tr>
+              <tr>
+                <td>Phương thức:</td>
+                <td class="text-end">
+                  {% if invoice.payment_method == 'CASH' %}
+                    <span class="badge bg-success"><i class="bi bi-cash"></i> Tiền mặt</span>
+                  {% elif invoice.payment_method == 'TRANSFER' %}
+                    <span class="badge bg-primary"><i class="bi bi-bank"></i> Chuyển khoản</span>
+                  {% else %}
+                    <span class="text-muted">Chưa thanh toán</span>
+                  {% endif %}
+                </td>
+              </tr>
+              <tr>
+                <td>Ngày tạo:</td>
+                <td class="text-end">{{ invoice.created_at.strftime('%d/%m/%Y %H:%M') if invoice.created_at else '—' }}</td>
+              </tr>
+              <tr>
+                <td>Ngày thanh toán:</td>
+                <td class="text-end">{{ invoice.paid_at.strftime('%d/%m/%Y %H:%M') if invoice.paid_at else '—' }}</td>
+              </tr>
+              {% if invoice.cashier %}
+              <tr>
+                <td>Thu ngân:</td>
+                <td class="text-end">{{ invoice.cashier.username }}</td>
+              </tr>
+              {% endif %}
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Actions -->
+  <div class="col-lg-4 mb-4">
+    {% if invoice.status == 'UNPAID' %}
+    <div class="card shadow border-warning">
+      <div class="card-header bg-warning text-dark">
+        <h5 class="mb-0"><i class="bi bi-credit-card"></i> Xác nhận thanh toán</h5>
+      </div>
+      <div class="card-body">
+        <p class="fs-4 text-center mb-3">
+          <strong>{{ '{:,.0f}'.format(invoice.price_snapshot) }}đ</strong>
+        </p>
+        <form method="POST" action="{{ url_for('billing.confirm_payment', invoice_id=invoice.id) }}"
+              onsubmit="return confirm('Xác nhận thanh toán {{ '{:,.0f}'.format(invoice.price_snapshot) }}đ?');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="d-grid gap-2">
+            <button type="submit" name="payment_method" value="CASH" class="btn btn-success btn-lg">
+              <i class="bi bi-cash"></i> Tiền mặt
+            </button>
+            <button type="submit" name="payment_method" value="TRANSFER" class="btn btn-primary btn-lg">
+              <i class="bi bi-bank"></i> Chuyển khoản
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+    {% else %}
+    <div class="card shadow border-success">
+      <div class="card-header bg-success text-white">
+        <h5 class="mb-0"><i class="bi bi-check-circle"></i> Đã thanh toán</h5>
+      </div>
+      <div class="card-body text-center">
+        <i class="bi bi-check-circle-fill text-success" style="font-size: 3rem;"></i>
+        <p class="mt-2 mb-0">Hóa đơn đã được thanh toán thành công.</p>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

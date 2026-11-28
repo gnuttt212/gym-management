@@ -92,6 +92,47 @@ class WorkoutPlanRepository:
         """Delete a workout plan and its items (cascade). Does NOT commit."""
         db.session.delete(plan)
 
+    def update_items(self, plan: WorkoutPlan,
+                     items_data: list[dict]) -> WorkoutPlan:
+        """Replace all items in a workout plan. Does NOT commit."""
+        # Delete existing items
+        for item in plan.items[:]:
+            db.session.delete(item)
+        db.session.flush()
+
+        # Create new items
+        for item_data in items_data:
+            item = WorkoutPlanItem(
+                plan_id=plan.id,
+                exercise_id=item_data['exercise_id'],
+                sets=item_data['sets'],
+                reps_per_set=item_data['reps_per_set'],
+                weekdays=item_data['weekdays'],
+            )
+            db.session.add(item)
+
+        return plan
+
+    def update_items(self, plan: WorkoutPlan, items_data: list[dict]) -> WorkoutPlan:
+        """Replace all items in a workout plan. Does NOT commit."""
+        # Delete existing items
+        for item in plan.items[:]:
+            db.session.delete(item)
+        db.session.flush()
+
+        # Create new items
+        for item_data in items_data:
+            item = WorkoutPlanItem(
+                plan_id=plan.id,
+                exercise_id=item_data['exercise_id'],
+                sets=item_data['sets'],
+                reps_per_set=item_data['reps_per_set'],
+                weekdays=item_data['weekdays'],
+            )
+            db.session.add(item)
+
+        return plan
+
 
 class SettingRepository:
     """Handles database queries for the settings table."""

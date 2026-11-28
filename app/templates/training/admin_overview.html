@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Quản lý lịch tập{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h3><i class="bi bi-calendar-week"></i> Quản lý lịch tập</h3>
+  <a href="{{ url_for('training.exercise_list') }}" class="btn btn-outline-primary">
+    <i class="bi bi-list-check"></i> Danh mục bài tập
+  </a>
+</div>
+
+{% if trainers %}
+<div class="row mb-4">
+  <div class="col-12">
+    <div class="card shadow-sm">
+      <div class="card-header bg-primary text-white">
+        <h5 class="mb-0"><i class="bi bi-people"></i> Huấn luyện viên ({{ trainers|length }})</h5>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover mb-0">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>HLV</th>
+                <th>Số HV được gán</th>
+                <th>Số kế hoạch tập</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for t in trainers %}
+              <tr>
+                <td>{{ t.id }}</td>
+                <td><strong>{{ t.full_name }}</strong></td>
+                <td>{{ t.members|length }}</td>
+                <td>{{ t.workout_plans.count() }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="card shadow">
+  <div class="card-header bg-dark text-white">
+    <h5 class="mb-0"><i class="bi bi-clipboard-data"></i> Tất cả kế hoạch tập ({{ plans|length }})</h5>
+  </div>
+  <div class="card-body p-0">
+    {% if plans %}
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Hội viên</th>
+            <th>HLV</th>
+            <th>Số bài tập</th>
+            <th>Ngày tạo</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in plans %}
+          <tr>
+            <td>{{ p.id }}</td>
+            <td>
+              {% if p.member %}
+                <a href="{{ url_for('members.member_detail', member_id=p.member.id) }}">
+                  {{ p.member.full_name }}
+                </a>
+              {% else %}—{% endif %}
+            </td>
+            <td>{{ p.trainer.full_name if p.trainer else '—' }}</td>
+            <td>{{ p.items|length }} bài tập</td>
+            <td>{{ p.created_at.strftime('%d/%m/%Y %H:%M') if p.created_at else '—' }}</td>
+            <td>
+              <a href="{{ url_for('training.plan_detail', plan_id=p.id) }}"
+                 class="btn btn-sm btn-outline-primary" title="Xem chi tiết">
+                <i class="bi bi-eye"></i>
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="p-3 text-muted">Chưa có kế hoạch tập nào trong hệ thống.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
