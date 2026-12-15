@@ -3,8 +3,7 @@ import redis as redis_lib
 from flask import Flask
 
 from .config import config_by_name
-from .extensions import db, migrate, mail, sess, csrf, redis_client
-from .errors import register_error_handlers
+from .extensions import db, login_manager, mail, migrate, sess, csrf
 
 
 def create_app(config_name: str | None = None) -> Flask:
@@ -42,6 +41,7 @@ def create_app(config_name: str | None = None) -> Flask:
     # ── Extensions ───────────────────────────────────────────────
     db.init_app(app)
     migrate.init_app(app, db)
+    login_manager.init_app(app)
     mail.init_app(app)
     sess.init_app(app)
     csrf.init_app(app)
@@ -50,31 +50,16 @@ def create_app(config_name: str | None = None) -> Flask:
     from . import models  # noqa: F401
 
     # ── Blueprints ───────────────────────────────────────────────
-    from .auth.routes import auth_bp
-    from .members.routes import members_bp
-    from .subscriptions.routes import subscriptions_bp
-    from .training.routes import training_bp
-    from .billing.routes import billing_bp
-    from .reports.routes import reports_bp
-    from .settings.routes import settings_bp
+    from .controllers.admin_bp import admin_bp
+    from .controllers.auth_bp import auth_bp
+    from .controllers.counter_bp import counter_bp
+    from .controllers.member_bp import member_bp
+    from .controllers.trainer_bp import trainer_bp
 
     app.register_blueprint(auth_bp)
-    app.register_blueprint(members_bp)
-    app.register_blueprint(subscriptions_bp)
-    app.register_blueprint(training_bp)
-    app.register_blueprint(billing_bp)
-    app.register_blueprint(reports_bp)
-    app.register_blueprint(settings_bp)
-
-    # ── Error handlers ───────────────────────────────────────────
-    register_error_handlers(app)
-
-    # ── Index route ──────────────────────────────────────────────
-    @app.route('/')
-    def index():
-        from flask import redirect, url_for, session
-        if 'user_id' in session:
-            return redirect(url_for('auth.dashboard'))
-        return redirect(url_for('auth.login'))
+    app.register_blueprint(member_bp)
+    app.register_blueprint(counter_bp)
+    app.register_blueprint(trainer_bp)
+    app.register_blueprint(admin_bp)
 
     return app
