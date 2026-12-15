@@ -1,9 +1,10 @@
 import os
+
 import redis as redis_lib
 from flask import Flask
 
 from .config import config_by_name
-from .extensions import db, login_manager, mail, migrate, sess, csrf
+from .extensions import csrf, db, login_manager, mail, migrate, sess
 
 
 def create_app(config_name: str | None = None) -> Flask:
