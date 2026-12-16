@@ -2,28 +2,27 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from ..extensions import db
+from sqlalchemy import Boolean, DateTime, ForeignKey, JSON, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.models.base import BaseModel
 
 
-class Notification(db.Model):
+class Notification(BaseModel):
     __tablename__ = 'notifications'
 
-    notification_id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(
-        db.Integer, db.ForeignKey('users.user_id'), nullable=False
-    )
-    channel = db.Column(db.String(20))
-    type = db.Column(db.String(30))
-    title = db.Column(db.String(200))
-    content = db.Column(db.Text)
-    meta_data = db.Column(db.JSON)
-    status = db.Column(db.String(20), nullable=False, default='PENDING')
-    is_read = db.Column(db.Boolean, nullable=False, default=False)
-    error_message = db.Column(db.Text)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.now)
-    sent_at = db.Column(db.DateTime, nullable=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id'), nullable=False)
+    channel: Mapped[str | None] = mapped_column(String(20))
+    type: Mapped[str | None] = mapped_column(String(30))
+    title: Mapped[str | None] = mapped_column(String(200))
+    content: Mapped[str | None] = mapped_column(Text)
+    meta_data: Mapped[dict | None] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default='PENDING')
+    is_read: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    error_message: Mapped[str | None] = mapped_column(Text)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime)
 
-    user = db.relationship('User', back_populates='notifications')
+    user = relationship('User')
 
     @classmethod
     def create_notification(

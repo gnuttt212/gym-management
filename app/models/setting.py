@@ -1,14 +1,17 @@
 from __future__ import annotations
 
-from ..extensions import db
+from sqlalchemy import String
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.extensions import db
 
 
 class Setting(db.Model):
     __tablename__ = 'settings'
 
-    setting_key = db.Column(db.String(50), primary_key=True)
-    setting_value = db.Column(db.String(255))
-    description = db.Column(db.String(255))
+    setting_key: Mapped[str] = mapped_column(String(50), primary_key=True)
+    setting_value: Mapped[str | None] = mapped_column(String(255))
+    description: Mapped[str | None] = mapped_column(String(255))
 
     @classmethod
     def get_max_workout_days(cls) -> int:

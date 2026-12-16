@@ -1,11 +1,14 @@
-from .notification import Notification
-from .package import Invoice, Package, Subscription
-from .setting import Setting
-from .user import Trainer, User
-from .workout import Exercise, WorkoutDetail, WorkoutPlan
+from app.models.base import BaseModel
+from app.models.notification import Notification
+from app.models.package import Invoice, Package, Subscription
+from app.models.setting import Setting
+from app.models.user import Trainer, User, UserRoleEnum
+from app.models.workout import Exercise, WorkoutDetail, WorkoutPlan
 
 __all__ = [
+    'BaseModel',
     'User',
+    'UserRoleEnum',
     'Trainer',
     'Package',
     'Subscription',

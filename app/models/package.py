@@ -1,24 +1,24 @@
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date
 
-from ..extensions import db
+from sqlalchemy import Boolean, Date, Float, ForeignKey, JSON, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.models.base import BaseModel
 
 
-class Package(db.Model):
+class Package(BaseModel):
     __tablename__ = 'packages'
 
-    package_id = db.Column(db.Integer, primary_key=True)
-    name = db.Column(db.String(100), nullable=False)
-    duration_value = db.Column(db.Integer, nullable=False)
-    duration_unit = db.Column(db.String(20), nullable=False, default='MONTH')
-    price = db.Column(db.Float, nullable=False)
-    description = db.Column(db.Text)
-    is_active = db.Column(db.Boolean, nullable=False, default=True)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    duration_value: Mapped[int] = mapped_column(nullable=False)
+    duration_unit: Mapped[str] = mapped_column(String(20), nullable=False, default='MONTH')
+    price: Mapped[float] = mapped_column(Float, nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
-    subscriptions = db.relationship(
-        'Subscription', back_populates='package', lazy='dynamic'
-    )
+    subscriptions = relationship('Subscription', back_populates='package')
 
     @classmethod
     def get_active_packages(cls) -> list['Package']:
@@ -33,35 +33,20 @@ class Package(db.Model):
         raise NotImplementedError('Package.update_package_price is not implemented yet')
 
 
-class Subscription(db.Model):
+class Subscription(BaseModel):
     __tablename__ = 'subscriptions'
 
-    subscription_id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(
-        db.Integer, db.ForeignKey('users.user_id'), nullable=False
-    )
-    package_id = db.Column(
-        db.Integer, db.ForeignKey('packages.package_id'), nullable=False
-    )
-    trainer_id = db.Column(
-        db.Integer, db.ForeignKey('trainers.user_id'), nullable=True
-    )
-    start_date = db.Column(db.Date)
-    end_date = db.Column(db.Date)
-    status = db.Column(
-        db.String(30), nullable=False, default='PENDING_PAYMENT'
-    )
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id'), nullable=False)
+    package_id: Mapped[int] = mapped_column(ForeignKey('packages.id'), nullable=False)
+    trainer_id: Mapped[int | None] = mapped_column(ForeignKey('trainers.id'), nullable=True)
+    start_date: Mapped[date | None] = mapped_column(Date)
+    end_date: Mapped[date | None] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default='PENDING_PAYMENT')
 
-    user = db.relationship(
-        'User', back_populates='subscriptions', foreign_keys=[user_id]
-    )
-    package = db.relationship('Package', back_populates='subscriptions')
-    trainer = db.relationship(
-        'Trainer', back_populates='subscriptions', foreign_keys=[trainer_id]
-    )
-    invoice = db.relationship(
-        'Invoice', back_populates='subscription', uselist=False
-    )
+    user = relationship('User', foreign_keys=[user_id])
+    package = relationship('Package', back_populates='subscriptions')
+    trainer = relationship('Trainer', foreign_keys=[trainer_id])
+    invoice = relationship('Invoice', back_populates='subscription', uselist=False)
 
     @classmethod
     def create_subscription(
@@ -87,29 +72,20 @@ class Subscription(db.Model):
         raise NotImplementedError('Subscription.check_active_subscription is not implemented yet')
 
 
-class Invoice(db.Model):
+class Invoice(BaseModel):
     __tablename__ = 'invoices'
 
-    invoice_id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(
-        db.Integer, db.ForeignKey('users.user_id'), nullable=False
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id'), nullable=False)
+    subscription_id: Mapped[int] = mapped_column(
+        ForeignKey('subscriptions.id'), nullable=False, unique=True
     )
-    subscription_id = db.Column(
-        db.Integer,
-        db.ForeignKey('subscriptions.subscription_id'),
-        nullable=False,
-        unique=True,
-    )
-    amount = db.Column(db.Float, nullable=False)
-    payment_method = db.Column(db.String(30))
-    payment_status = db.Column(db.String(30), nullable=False, default='PENDING')
-    gateway_response = db.Column(db.JSON)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.now)
+    amount: Mapped[float] = mapped_column(Float, nullable=False)
+    payment_method: Mapped[str | None] = mapped_column(String(30))
+    payment_status: Mapped[str] = mapped_column(String(30), nullable=False, default='PENDING')
+    gateway_response: Mapped[dict | None] = mapped_column(JSON)
 
-    user = db.relationship(
-        'User', back_populates='invoices', foreign_keys=[user_id]
-    )
-    subscription = db.relationship('Subscription', back_populates='invoice')
+    user = relationship('User', foreign_keys=[user_id])
+    subscription = relationship('Subscription', back_populates='invoice')
 
     @classmethod
     def create_invoice(

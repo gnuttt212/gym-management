@@ -2,36 +2,24 @@ from __future__ import annotations
 
 from datetime import date
 
-from ..extensions import db
+from sqlalchemy import Boolean, Date, ForeignKey, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.models.base import BaseModel
 
 
-class WorkoutPlan(db.Model):
+class WorkoutPlan(BaseModel):
     __tablename__ = 'workout_plans'
 
-    plan_id = db.Column(db.Integer, primary_key=True)
-    member_id = db.Column(
-        db.Integer, db.ForeignKey('users.user_id'), nullable=False
-    )
-    trainer_id = db.Column(
-        db.Integer, db.ForeignKey('trainers.user_id'), nullable=False
-    )
-    created_date = db.Column(db.Date, nullable=False, default=date.today)
-    status = db.Column(db.String(20), nullable=False, default='ACTIVE')
+    member_id: Mapped[int] = mapped_column(ForeignKey('users.id'), nullable=False)
+    trainer_id: Mapped[int] = mapped_column(ForeignKey('trainers.id'), nullable=False)
+    created_date: Mapped[date] = mapped_column(Date, nullable=False, default=date.today)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default='ACTIVE')
 
-    member = db.relationship(
-        'User',
-        back_populates='workout_plans',
-        foreign_keys=[member_id],
-    )
-    trainer = db.relationship(
-        'Trainer',
-        back_populates='workout_plans',
-        foreign_keys=[trainer_id],
-    )
-    details = db.relationship(
-        'WorkoutDetail',
-        back_populates='plan',
-        cascade='all, delete-orphan',
+    member = relationship('User', foreign_keys=[member_id])
+    trainer = relationship('Trainer', foreign_keys=[trainer_id])
+    details = relationship(
+        'WorkoutDetail', back_populates='plan', cascade='all, delete-orphan'
     )
 
     @classmethod
@@ -47,22 +35,17 @@ class WorkoutPlan(db.Model):
         raise NotImplementedError('WorkoutPlan.create_workout_plan is not implemented yet')
 
 
-class WorkoutDetail(db.Model):
+class WorkoutDetail(BaseModel):
     __tablename__ = 'workout_details'
 
-    detail_id = db.Column(db.Integer, primary_key=True)
-    plan_id = db.Column(
-        db.Integer, db.ForeignKey('workout_plans.plan_id'), nullable=False
-    )
-    exercise_id = db.Column(
-        db.Integer, db.ForeignKey('exercises.exercise_id'), nullable=False
-    )
-    sets = db.Column(db.Integer)
-    reps = db.Column(db.Integer)
-    day_of_week = db.Column(db.String(20))
+    plan_id: Mapped[int] = mapped_column(ForeignKey('workout_plans.id'), nullable=False)
+    exercise_id: Mapped[int] = mapped_column(ForeignKey('exercises.id'), nullable=False)
+    sets: Mapped[int | None] = mapped_column()
+    reps: Mapped[int | None] = mapped_column()
+    day_of_week: Mapped[str | None] = mapped_column(String(20))
 
-    plan = db.relationship('WorkoutPlan', back_populates='details')
-    exercise = db.relationship('Exercise', back_populates='workout_details')
+    plan = relationship('WorkoutPlan', back_populates='details')
+    exercise = relationship('Exercise', back_populates='workout_details')
 
     @classmethod
     def get_details_by_plan_id(cls, plan_id: int) -> list['WorkoutDetail']:
@@ -79,18 +62,15 @@ class WorkoutDetail(db.Model):
         raise NotImplementedError('WorkoutDetail.count_usage_by_exercise_id is not implemented yet')
 
 
-class Exercise(db.Model):
+class Exercise(BaseModel):
     __tablename__ = 'exercises'
 
-    exercise_id = db.Column(db.Integer, primary_key=True)
-    name = db.Column(db.String(100), unique=True, nullable=False)
-    muscle_group = db.Column(db.String(100))
-    description = db.Column(db.Text)
-    is_active = db.Column(db.Boolean, nullable=False, default=True)
+    name: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
+    muscle_group: Mapped[str | None] = mapped_column(String(100))
+    description: Mapped[str | None] = mapped_column(Text)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
-    workout_details = db.relationship(
-        'WorkoutDetail', back_populates='exercise', lazy='dynamic'
-    )
+    workout_details = relationship('WorkoutDetail', back_populates='exercise')
 
     @classmethod
     def get_active_exercises(cls) -> list['Exercise']:

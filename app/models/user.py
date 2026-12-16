@@ -1,59 +1,41 @@
-from __future__ import annotations
-
-from typing import TYPE_CHECKING
+from enum import Enum as RoleEnum
 
 from flask_login import UserMixin
+from sqlalchemy import Enum, ForeignKey, Integer, String
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Mapped, mapped_column
+from werkzeug.security import check_password_hash, generate_password_hash
 
-from ..extensions import db
-
-if TYPE_CHECKING:
-    from .package import Subscription
+from app.extensions import db, login_manager
+from app.models.base import BaseModel
 
 
-class User(UserMixin, db.Model):
+class UserRoleEnum(RoleEnum):
+    ADMIN = 1          # Quản trị viên
+    USER = 2           # Khách hàng (chưa mua gói tập)
+    MEMBER = 3         # Hội viên (đã kích hoạt gói tập)
+    RECEPTIONIST = 4   # Lễ tân
+    CASHIER = 5        # Bộ phận thu ngân
+    TRAINER = 6        # Huấn luyện viên
+
+
+class User(UserMixin, BaseModel):
     __tablename__ = 'users'
 
-    user_id = db.Column(db.Integer, primary_key=True)
-    full_name = db.Column(db.String(100), nullable=False)
-    email = db.Column(db.String(120), unique=True, nullable=False, index=True)
-    password_hash = db.Column(db.String(255), nullable=False)
-    phone = db.Column(db.String(20))
-    gender = db.Column(db.String(10))
-    birth_year = db.Column(db.Integer)
-    role = db.Column(db.String(20), nullable=False, default='CUSTOMER')
-    status = db.Column(db.String(20), nullable=False, default='ACTIVE')
-    user_type = db.Column(db.String(20), nullable=False, default='USER')
-
-    notifications = db.relationship(
-        'Notification', back_populates='user', lazy='dynamic'
+    full_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    email: Mapped[str] = mapped_column(String(120), unique=True, nullable=False, index=True)
+    password: Mapped[str] = mapped_column(String(255), nullable=False)
+    phone: Mapped[str] = mapped_column(String(20), nullable=False)
+    gender: Mapped[str] = mapped_column(String(10), nullable=False)      # Nam, Nữ, Khác
+    birth_year: Mapped[int] = mapped_column(Integer, nullable=False)
+    role: Mapped[UserRoleEnum] = mapped_column(
+        Enum(UserRoleEnum), default=UserRoleEnum.USER, nullable=False
     )
-    subscriptions = db.relationship(
-        'Subscription',
-        back_populates='user',
-        lazy='dynamic',
-        foreign_keys='Subscription.user_id',
-    )
-    invoices = db.relationship(
-        'Invoice',
-        back_populates='user',
-        lazy='dynamic',
-        foreign_keys='Invoice.user_id',
-    )
-    workout_plans = db.relationship(
-        'WorkoutPlan',
-        back_populates='member',
-        lazy='dynamic',
-        foreign_keys='WorkoutPlan.member_id',
-    )
-
-    __mapper_args__ = {
-        'polymorphic_on': user_type,
-        'polymorphic_identity': 'USER',
-    }
+    status: Mapped[str] = mapped_column(String(20), default='ACTIVE', nullable=False)  # ACTIVE, LOCKED
 
     @property
-    def id(self):
-        return self.user_id
+    def is_active(self) -> bool:  # pyright: ignore[reportIncompatibleMethodOverride]
+        return self.status != 'LOCKED'
 
     @classmethod
     def register_customer(
@@ -63,57 +45,63 @@ class User(UserMixin, db.Model):
         password: str,
         phone: str,
         gender: str,
-        birth_year: int,
-    ) -> 'User':
-        raise NotImplementedError('User.register_customer is not implemented yet')
+        birth_year: int
+    ) -> tuple['User | None', str]:
+        normalized_email = email.strip().lower()
+        if cls.query.filter_by(email=normalized_email).first():
+            return None, 'Email này đã được đăng ký. Vui lòng sử dụng email khác.'
+
+        new_user = cls(
+            full_name=full_name.strip(),
+            email=normalized_email,
+            password=generate_password_hash(password),
+            phone=phone.strip(),
+            gender=gender,
+            birth_year=birth_year,
+            role=UserRoleEnum.USER,
+            status='ACTIVE'
+        )
+        db.session.add(new_user)
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            return None, 'Email này đã được đăng ký. Vui lòng sử dụng email khác.'
+        return new_user, ''
 
     @classmethod
-    def authenticate(cls, email: str, password: str) -> 'User':
-        raise NotImplementedError('User.authenticate is not implemented yet')
+    def authenticate(cls, email: str, password: str) -> tuple['User | None', str]:
+        user = cls.query.filter_by(email=email.strip().lower()).first()
+        if not user or not check_password_hash(user.password, password):
+            return None, 'Email hoặc mật khẩu không chính xác.'
+
+        if user.status == 'LOCKED':
+            return None, 'Tài khoản của bạn đã bị khóa. Vui lòng liên hệ Quản trị viên.'
+
+        return user, ''
 
     @classmethod
     def activate_member_role(cls, user_id: int) -> bool:
-        raise NotImplementedError('User.activate_member_role is not implemented yet')
-
-    @classmethod
-    def manage_staff_account(
-        cls, user_id: int, role: str, status: str
-    ) -> bool:
-        raise NotImplementedError('User.manage_staff_account is not implemented yet')
+        user = db.session.get(cls, user_id)
+        if not user:
+            return False
+        if user.role == UserRoleEnum.USER:
+            user.role = UserRoleEnum.MEMBER
+            db.session.commit()
+        return True
 
 
 class Trainer(User):
     __tablename__ = 'trainers'
 
-    user_id = db.Column(
-        db.Integer, db.ForeignKey('users.user_id'), primary_key=True
-    )
-    specialty = db.Column(db.String(100))
-    max_members = db.Column(db.Integer, nullable=False, default=0)
+    id: Mapped[int] = mapped_column(Integer, ForeignKey('users.id'), primary_key=True)
+    specialty: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    max_members: Mapped[int] = mapped_column(Integer, default=15, nullable=False)
 
-    subscriptions = db.relationship(
-        'Subscription',
-        back_populates='trainer',
-        lazy='dynamic',
-        foreign_keys='Subscription.trainer_id',
-    )
-    workout_plans = db.relationship(
-        'WorkoutPlan',
-        back_populates='trainer',
-        lazy='dynamic',
-        foreign_keys='WorkoutPlan.trainer_id',
-    )
 
-    __mapper_args__ = {
-        'polymorphic_identity': 'TRAINER',
-    }
-
-    @classmethod
-    def find_optimal_trainer(
-        cls, subscription_details: 'Subscription'
-    ) -> 'Trainer':
-        raise NotImplementedError('Trainer.find_optimal_trainer is not implemented yet')
-
-    @classmethod
-    def get_assigned_members(cls, trainer_id: int) -> list[User]:
-        raise NotImplementedError('Trainer.get_assigned_members is not implemented yet')
+@login_manager.user_loader
+def load_user(user_id: str):
+    try:
+        return db.session.get(User, int(user_id))
+    except (TypeError, ValueError):
+        return None
