@@ -1,6 +1,6 @@
 # Sơ Đồ Tuần Tự (Sequence Diagrams) — Hệ thống Quản lý Phòng tập Gym
 
-Mô tả chi tiết tương tác theo thời gian giữa Tác nhân (`Actor`), Giao diện (`View/Browser`), Bộ điều khiển (`Route/Controller`), Tầng nghiệp vụ (`Service`), Dữ liệu (`Repository/Database`) và Hệ thống ngoài (`Payment Service`, `Email Service`, `Chart.js`), đồng bộ hoàn toàn với tài liệu [Use Case & Phân tích Nghiệp vụ](../usecases/README.md) (`BR-01` – `BR-11`).
+Mô tả chi tiết tương tác theo thời gian giữa Tác nhân (`Actor`), Giao diện (`View/Browser`), Bộ điều khiển (`Route/Controller`), Tầng nghiệp vụ (`Service`), Dữ liệu (`Repository/Database`) và Hệ thống ngoài (`Payment Service`, `Email Service`, `Chart.js`), đồng bộ hoàn toàn với tài liệu [Use Case & Phân tích Nghiệp vụ](../usecase-diagrams/README.md) (`BR-01` – `BR-11`).
 
 > Cú pháp: Mermaid `sequenceDiagram` — tương thích GitHub, GitLab và hầu hết trình render Markdown.
 
