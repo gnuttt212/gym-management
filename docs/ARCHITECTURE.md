@@ -72,6 +72,8 @@ gym_management/
 * **`Exercise` (`exercises`):** `exercise_id` (PK), `name` (unique), `muscle_group`, `description`, `is_active` (Boolean).
 * **`Setting` (`settings`):** `setting_key` (PK), `setting_value`, `description`.
 
+> Sơ đồ lớp chi tiết và quan hệ giữa các thực thể: xem tại [class-diagrams/README.md](class-diagrams/README.md).
+
 ## 5. Quy chuẩn Lập trình (Coding Conventions)
 
 ### 5.1. Python & Flask

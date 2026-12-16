@@ -1,6 +1,6 @@
 # Sơ Đồ Hoạt Động (Activity Diagrams) — Hệ thống Quản lý Phòng tập Gym
 
-Mô tả luồng xử lý nghiệp vụ (workflow) đồng bộ với tài liệu [Use Case & Phân tích Nghiệp vụ](../usecases/README.md), bao gồm các nhánh điều kiện, luồng thay thế/ngoại lệ và quy tắc nghiệp vụ (`BR-01` – `BR-11`).
+Mô tả luồng xử lý nghiệp vụ (workflow) đồng bộ với tài liệu [Use Case & Phân tích Nghiệp vụ](../usecase-diagrams/README.md), bao gồm các nhánh điều kiện, luồng thay thế/ngoại lệ và quy tắc nghiệp vụ (`BR-01` – `BR-11`).
 
 > Cú pháp: Mermaid `flowchart TD` — tương thích GitHub, GitLab và hầu hết trình render Markdown.
 
