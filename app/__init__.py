@@ -39,7 +39,6 @@ def create_app(config_name: str | None = None) -> Flask:
         app.config['SESSION_TYPE'] = 'filesystem'
         ext.redis_client = None
 
-    # ── Extensions ───────────────────────────────────────────────
     db.init_app(app)
     migrate.init_app(app, db)
     login_manager.init_app(app)
@@ -47,16 +46,15 @@ def create_app(config_name: str | None = None) -> Flask:
     sess.init_app(app)
     csrf.init_app(app)
 
-    # ── Models (import so Flask-Migrate detects them) ──────────
     from . import models  # noqa: F401
-
-    # ── Blueprints ───────────────────────────────────────────────
     from .controllers.admin_bp import admin_bp
     from .controllers.auth_bp import auth_bp
     from .controllers.counter_bp import counter_bp
+    from .controllers.main_bp import main_bp
     from .controllers.member_bp import member_bp
     from .controllers.trainer_bp import trainer_bp
 
+    app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(member_bp)
     app.register_blueprint(counter_bp)

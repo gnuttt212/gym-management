@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}Trang chủ hệ thống{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm border-0">
+  <div class="card-body p-4">
+    <h5 class="fw-bold mb-3">Thông tin phiên đăng nhập hiện tại</h5>
+    <ul class="list-group list-group-flush">
+      <li class="list-group-item"><strong>Họ và tên:</strong> {{ current_user.full_name }}</li>
+      <li class="list-group-item"><strong>Email:</strong> {{ current_user.email }}</li>
+      <li class="list-group-item"><strong>Số điện thoại:</strong> {{ current_user.phone }}</li>
+      <li class="list-group-item"><strong>Giới tính / Năm sinh:</strong> {{ current_user.gender }} - {{ current_user.birth_year }}</li>
+      <li class="list-group-item"><strong>Vai trò (Role):</strong> <span class="badge bg-primary">{{ current_user.role.name }}</span></li>
+      <li class="list-group-item"><strong>Trạng thái (Status):</strong> <span class="badge bg-success">{{ current_user.status }}</span></li>
+    </ul>
+  </div>
+</div>
+{% endblock %}
