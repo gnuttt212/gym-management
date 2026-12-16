@@ -142,7 +142,16 @@ Hệ thống **Quản lý Phòng tập Gym** nhằm số hóa toàn bộ quy tr�
 - **Kết quả sau cùng (Postcondition):** Không làm thay đổi dữ liệu hệ thống; biểu đồ cột và bảng thống kê doanh thu theo tháng của năm được chọn hiển thị đầy đủ cho Quản trị viên.
 
 ## 6. Use Case Diagrams (Mermaid `usecase-beta`)
+
+### Hình vẽ Astah UML
+
+- [Sơ đồ tổng quan nghiệp vụ vận hành](usecase_system.png)
+- [Sơ đồ phân hệ Quản trị hệ thống](usecase_admin.png)
+
 ### Sơ đồ 1: Tổng quan nghiệp vụ vận hành (Không bao gồm phân hệ Quản trị)
+
+> Hình vẽ Astah: [Sơ đồ tổng quan nghiệp vụ vận hành](usecase_system.png)
+
 ```mermaid
 usecase-beta
   direction LR
@@ -209,6 +218,9 @@ usecase-beta
 ```
 
 ### Sơ đồ 2: Phân hệ Quản trị hệ thống
+
+> Hình vẽ Astah: [Sơ đồ phân hệ Quản trị hệ thống](usecase_admin.png)
+
 ```mermaid
 usecase-beta
   actor Admin("Quản trị viên")

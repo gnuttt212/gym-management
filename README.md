@@ -59,3 +59,5 @@ python run.py
 ## Tài liệu liên quan
 
 - Kiến trúc mã nguồn và quy chuẩn lập trình: xem tại [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- Sơ đồ lớp và quan hệ thực thể: xem tại [docs/class-diagrams/README.md](docs/class-diagrams/README.md).
+- Sơ đồ tuần tự: xem tại [docs/sequence-diagrams/README.md](docs/sequence-diagrams/README.md).

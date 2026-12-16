@@ -1,6 +1,6 @@
 # Sơ Đồ Tuần Tự (Sequence Diagrams) — Hệ thống Quản lý Phòng tập Gym
 
-Mô tả chi tiết tương tác theo thời gian giữa Tác nhân (`Actor`), Giao diện (`View`), Bộ điều khiển (`Controller`) và các đối tượng nghiệp vụ (`Entity`) của hệ thống, đồng bộ với tài liệu [Use Case & Phân tích Nghiệp vụ](../usecases/README.md) và 4 Use Case được chọn.
+Mô tả chi tiết tương tác theo thời gian giữa Tác nhân (`Actor`), Giao diện (`View`), Bộ điều khiển (`Controller`) và các đối tượng nghiệp vụ (`Entity`) của hệ thống, đồng bộ với tài liệu [Use Case & Phân tích Nghiệp vụ](../usecase-diagrams/README.md) và 4 Use Case được chọn.
 
 > Cú pháp: Mermaid `sequenceDiagram` — tương thích GitHub, GitLab và hầu hết trình render Markdown.
 
