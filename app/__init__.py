@@ -53,6 +53,9 @@ def create_app(config_name: str | None = None) -> Flask:
     from .controllers.main_bp import main_bp
     from .controllers.member_bp import member_bp
     from .controllers.trainer_bp import trainer_bp
+    from .errors import register_error_handlers
+
+    register_error_handlers(app)
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)

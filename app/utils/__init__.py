@@ -16,7 +16,14 @@ def is_safe_next_url(target: str | None) -> bool:
     return parsed.scheme == '' and parsed.netloc == ''
 
 
-def _to_decimal(value: Decimal | float | str) -> Decimal:
-    if isinstance(value, Decimal):
-        return value
+def to_decimal(value: Decimal | float | str) -> Decimal:
+    """Chuyển sang Decimal qua str() để tránh sai số nhị phân của float."""
     return Decimal(str(value))
+
+
+_to_decimal = to_decimal
+
+
+def set_no_store_headers(response):
+    response.headers['Cache-Control'] = 'no-store'
+    return response
