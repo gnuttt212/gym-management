@@ -260,56 +260,110 @@ sequenceDiagram
 
 ## 3. UC-13: Quản lí danh mục bài tập
 
-Quản trị viên xem danh mục, thêm mới, chỉnh sửa hoặc xóa bài tập. Khi xóa, hệ thống kiểm tra bài tập đã từng được dùng hay chưa: chưa dùng thì xóa hẳn, đã dùng thì chuyển sang *Ngừng áp dụng* (`BR-09`).
+Quản trị viên xem danh mục, thêm mới, chỉnh sửa hoặc xóa bài tập. Trang được tải dưới dạng khung HTML (SSR); danh sách bài tập do JavaScript gọi API JSON để hiển thị và làm mới sau mỗi thao tác. Khi xóa, hệ thống kiểm tra bài tập đã từng được dùng hay chưa: chưa dùng thì xóa hẳn, đã dùng thì chuyển sang *Ngừng áp dụng* (`BR-09`).
 
 ```mermaid
 sequenceDiagram
-    actor Admin as :Quản trị viên
-    participant View as :ExerciseView
-    participant Controller as :ExerciseController
-    participant Exercise as :Exercise
-    participant WorkoutDetail as :WorkoutDetail
+    actor Admin as : Quản trị viên
+    participant View as «boundary»<br/>: ExerciseView
+    participant Ctrl as «control»<br/>: ExerciseController
+    participant Ex as «entity»<br/>: Exercise
+    participant Detail as «entity»<br/>: WorkoutDetail
 
-    Admin->>View: 1: truy cập Quản lí danh mục bài tập
-    View->>Controller: 1.1: GET /exercises
-    Controller->>Exercise: 1.1.1: getAllExercises()
-    Exercise-->>Controller: danh sách bài tập
-    Controller-->>View: danh sách bài tập
-    View-->>Admin: 2: hiển thị danh sách (Đang áp dụng / Ngừng áp dụng)
+    %% Nhịp 1: Tải khung trang & gọi API lấy danh sách bài tập
+    Admin->>View: truy cập Quản lí danh mục bài tập
+    activate View
+    View->>Ctrl: GET /admin/exercises
+    activate Ctrl
+    Note right of Ctrl: @role_required(ADMIN)
+    Ctrl-->>View: 200 HTML (khung trang + JS)
+    deactivate Ctrl
 
-    alt Thêm mới / Chỉnh sửa
-        Admin->>View: 3: nhập tên, nhóm cơ, mô tả & nhấn Lưu
-        View->>Controller: 3.1: POST /exercises hoặc /exercises/{id}/edit
+    View->>Ctrl: GET /api/admin/exercises
+    activate Ctrl
+    Ctrl->>Ex: getAll()
+    activate Ex
+    Ex-->>Ctrl: exercises (mô tả, trạng thái)
+    deactivate Ex
+    Ctrl-->>View: 200 JSON { exercises }
+    deactivate Ctrl
+    View->>View: parse JSON & render bảng danh sách bài tập
+    deactivate View
 
-        alt Thêm mới
-            Controller->>Exercise: 3.1.1: createExercise(name, muscleGroup, description)
-        else Chỉnh sửa
-            Controller->>Exercise: 3.1.2: updateExercise(exerciseId, name, muscleGroup, description)
+    %% Nhịp 2: Thêm/Sửa hoặc Xóa bài tập
+    alt thêm mới hoặc chỉnh sửa bài tập
+        Admin->>View: nhập tên, nhóm cơ, mô tả & nhấn Lưu
+        activate View
+        View->>Ctrl: POST /admin/exercises/save(id?, name, muscleGroup, description, isActive?)
+        activate Ctrl
+
+        Ctrl->>Ctrl: isValid = validateNameNotEmpty(name)
+        opt isValid == true
+            Ctrl->>Ex: existsByName(name, id?)
+            activate Ex
+            Ex-->>Ctrl: isExists : Boolean
+            deactivate Ex
         end
 
-        Exercise-->>Controller: exerciseInfo
-
-        alt Tên rỗng hoặc bị trùng
-            Controller-->>View: 3.1.3: thông báo lỗi dữ liệu
-            View-->>Admin: yêu cầu nhập lại
-        else Hợp lệ
-            Controller-->>View: 3.1.4: cập nhật danh sách & thông báo thành công
-            View-->>Admin: hiển thị danh sách mới
+        alt không hợp lệ (tên rỗng hoặc isExists == true)
+            Ctrl-->>View: 400 HTML (form + thông báo lỗi, giữ dữ liệu)
+            View->>View: hiển thị thông báo lỗi trên biểu mẫu
+        else hợp lệ
+            alt id == null (thêm mới)
+                Ctrl->>Ex: create(name, muscleGroup, description)
+                activate Ex
+                Ex-->>Ctrl: exercise
+                deactivate Ex
+            else id != null (chỉnh sửa)
+                Ctrl->>Ex: update(id, name, muscleGroup, description, isActive)
+                activate Ex
+                Ex-->>Ctrl: exercise
+                deactivate Ex
+            end
+            Ctrl-->>View: 302 redirect("/admin/exercises") + flash thành công
+            View->>View: hiển thị thông báo thành công & tải lại danh sách
+            Note right of View: Redirect tự kích hoạt lại Nhịp 1<br/>(gọi GET /api/admin/exercises)
         end
-    else Xóa bài tập
-        Admin->>View: 4: chọn bài tập cần xóa & xác nhận
-        View->>Controller: 4.1: POST /exercises/{id}/delete
-        Controller->>WorkoutDetail: 4.1.1: countUsageByExerciseId(exerciseId)
-        WorkoutDetail-->>Controller: usageCount: int
+        deactivate Ctrl
+        deactivate View
 
-        alt usageCount == 0
-            Controller->>Exercise: 4.1.2: deleteExercise(exerciseId)
-        else usageCount > 0
-            Controller->>Exercise: 4.1.3: deactivateExercise(exerciseId)
+    else xóa bài tập
+        Admin->>View: chọn bài tập cần xóa
+        activate View
+        View->>View: hiển thị hộp thoại xác nhận xóa
+
+        alt hủy xác nhận xóa
+            Admin->>View: nhấn Hủy
+            View->>View: đóng hộp thoại, giữ nguyên trạng thái
+        else xác nhận xóa
+            Admin->>View: nhấn Xác nhận xóa
+            View->>Ctrl: POST /admin/exercises/{id}/delete
+            activate Ctrl
+
+            Ctrl->>Detail: isUsedInPlans(exerciseId)
+            activate Detail
+            Detail-->>Ctrl: isUsed : Boolean
+            deactivate Detail
+
+            alt isUsed == false (xóa cứng)
+                Ctrl->>Ex: delete(exerciseId)
+                activate Ex
+                Ex-->>Ctrl: deleted : Boolean
+                deactivate Ex
+                Ctrl-->>View: 302 redirect("/admin/exercises") + flash "Đã xóa bài tập"
+            else isUsed == true (xóa mềm - BR-09)
+                Ctrl->>Ex: deactivate(exerciseId)
+                activate Ex
+                Ex-->>Ctrl: exercise
+                deactivate Ex
+                Ctrl-->>View: 302 redirect("/admin/exercises") + flash "Đã ngừng áp dụng"
+            end
+            Note right of Ctrl: Bọc trong db_transaction() và bắt IntegrityError<br/>để chặn race condition khi lưu/xóa đồng thời
+            deactivate Ctrl
+            View->>View: hiển thị thông báo thành công & tải lại danh sách
+            Note right of View: Redirect tự kích hoạt lại Nhịp 1<br/>(gọi GET /api/admin/exercises)
         end
-
-        Controller-->>View: 4.1.4: cập nhật danh sách & thông báo thành công
-        View-->>Admin: hiển thị danh sách mới
+        deactivate View
     end
 ```
 
@@ -317,38 +371,64 @@ sequenceDiagram
 
 ## 4. UC-15.2: Thống kê doanh thu theo tháng
 
-Quản trị viên chọn năm cần tra cứu. Hệ thống tổng hợp doanh thu 12 tháng từ các hóa đơn **Đã thanh toán**, gán `0` cho tháng chưa phát sinh giao dịch và hiển thị bảng số liệu kèm biểu đồ cột bằng **Chart.js** (`BR-10`).
+Quản trị viên chọn năm cần tra cứu. Trang báo cáo chỉ tải khung HTML một lần; khi đổi năm, JavaScript gọi API JSON để lấy dữ liệu 12 tháng mà không tải lại toàn bộ trang. Hệ thống tổng hợp doanh thu 12 tháng từ các hóa đơn **Đã thanh toán**, gán `0` cho tháng chưa phát sinh giao dịch và hiển thị bảng số liệu kèm biểu đồ cột bằng **Chart.js** (`BR-10`).
 
 ```mermaid
 sequenceDiagram
-    actor Admin as :Quản trị viên
-    participant View as :ReportView<br/>(Chart.js)
-    participant Controller as :ReportController
-    participant Invoice as :Invoice
+    actor Admin as : Quản trị viên
+    participant View as «boundary»<br/>: ReportView
+    participant Ctrl as «control»<br/>: ReportController
+    participant Inv as «entity»<br/>: Invoice
+    participant Chart as «external system»<br/>: Chart.js
 
-    Admin->>View: 1: truy cập Thống kê doanh thu theo tháng
-    Admin->>View: 1.1: chọn năm cần tra cứu
-    View->>Controller: 1.2: GET /reports/revenue?year={year}
-    Controller->>Invoice: 2: getMonthlyRevenue(year)
-    Invoice-->>Controller: doanh thu 12 tháng (Map)
+    %% Nhịp 1: Tải khung trang SSR
+    Admin->>View: truy cập Thống kê doanh thu theo tháng
+    activate View
+    View->>Ctrl: GET /admin/reports/revenue
+    activate Ctrl
+    Note right of Ctrl: @role_required(ADMIN) — BR-10
+    Ctrl-->>View: 200 HTML (khung trang báo cáo + JS)
+    deactivate Ctrl
 
-    alt Lỗi truy vấn cơ sở dữ liệu
-        Controller-->>View: 2.1: thông báo lỗi truy vấn
-        View-->>Admin: hiển thị lỗi & nút tải lại báo cáo
-    else Truy vấn thành công
-        Controller->>Controller: 3: gom nhóm T1..T12, gán 0 cho tháng trống, tính tổng năm
+    %% Nhịp 2: Gọi API lấy dữ liệu doanh thu (lần đầu hoặc khi chọn năm khác)
+    Note over Admin, Ctrl: Khi đổi năm ở dropdown, JS chỉ gọi lại API ở Nhịp 2<br/>mà không tải lại toàn bộ trang
+    View->>Ctrl: GET /api/reports/revenue?year={year}
+    activate Ctrl
 
-        alt Năm chưa có hóa đơn thanh toán nào
-            Note over Controller: 12 tháng = 0, tổng năm = 0
+    opt year == null (chưa chọn năm cụ thể)
+        Ctrl->>Ctrl: year = currentYear()
+    end
+
+    Ctrl->>Inv: getMonthlyRevenue(year)
+    activate Inv
+    Inv-->>Ctrl: monthlyData[12] / DatabaseError
+    deactivate Inv
+    Note right of Inv: SQL GROUP BY tháng (payment_status = 'PAID'),<br/>lấp giá trị 0 cho tháng chưa phát sinh
+
+    alt lỗi truy vấn cơ sở dữ liệu
+        Ctrl-->>View: 500 JSON { error: "Lỗi truy vấn dữ liệu" }
+        View->>View: hiển thị thông báo lỗi & nút tải lại
+    else truy vấn thành công
+        Ctrl->>Ctrl: calculateTotalAndCheckEmpty(monthlyData)
+        Ctrl-->>View: 200 JSON { year, monthlyData[12], totalYear, isEmpty }
+
+        opt isEmpty == true
+            View->>View: hiển thị "Chưa có dữ liệu doanh thu trong năm đã chọn"
         end
 
-        Controller-->>View: 4: dữ liệu 12 tháng & tổng doanh thu năm
-        View->>View: 5: hiển thị bảng số liệu & vẽ biểu đồ cột bằng Chart.js
+        View->>View: parse JSON & render bảng số liệu 12 tháng, tổng năm
 
-        alt Chart.js không thể tải hoặc khởi tạo
-            View-->>Admin: hiển thị bảng số liệu & thông báo không thể hiển thị biểu đồ
-        else Khởi tạo thành công
-            View-->>Admin: hiển thị biểu đồ cột, bảng số liệu & tổng doanh thu năm
+        alt Chart.js không tải được hoặc khởi tạo lỗi
+            View->>View: giữ bảng số liệu & hiển thị thông báo lỗi biểu đồ
+        else khởi tạo biểu đồ thành công
+            View->>Chart: renderBarChart(labels, revenueData)
+            activate Chart
+            Chart-->>View: chartInstance / canvas biểu đồ cột
+            deactivate Chart
+            View->>View: cập nhật UI hiển thị biểu đồ cột 12 tháng
         end
     end
+
+    deactivate Ctrl
+    deactivate View
 ```
