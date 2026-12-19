@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% block title %}Hội viên phụ trách{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <h3 class="fw-bold mb-1">Danh sách hội viên phụ trách (UC-10)</h3>
+  <p class="text-muted mb-0">Chỉ hiển thị hội viên đang còn hạn gói tập và được phân công cho bạn (BR-06).</p>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Hội viên</th>
+          <th>Liên hệ</th>
+          <th>Gói tập</th>
+          <th>Hạn gói</th>
+          <th>Giáo án hiện tại</th>
+          <th class="text-end">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in assigned_members %}
+          <tr>
+            <td class="fw-semibold">{{ row.member.full_name }}</td>
+            <td class="small">{{ row.member.email }}<br><span class="text-muted">{{ row.member.phone }}</span></td>
+            <td>{{ row.subscription.package.name }}</td>
+            <td>{{ row.subscription.end_date.strftime('%d/%m/%Y') }}</td>
+            <td>
+              {% if row.active_plan %}
+                <span class="badge bg-success">Có (cập nhật {{ row.active_plan.created_date.strftime('%d/%m/%Y') }})</span>
+              {% else %}
+                <span class="badge bg-secondary">Chưa lập</span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              <a href="{{ url_for('trainer.edit_plan', member_id=row.member.id) }}" class="btn btn-primary btn-sm">
+                {% if row.active_plan %}Cập nhật giáo án{% else %}Lập giáo án{% endif %}
+              </a>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-4">Bạn hiện chưa có hội viên nào còn hạn gói được phân công.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

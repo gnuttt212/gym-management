@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% block title %}Cổng thanh toán trực tuyến{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm border-0 mx-auto" style="max-width: 560px;">
+  <div class="card-header bg-dark text-white py-3">
+    <h5 class="mb-0">Payment Service (Mô phỏng thanh toán trực tuyến)</h5>
+  </div>
+  <div class="card-body p-4">
+    <p class="small text-muted mb-3">Mã giao dịch: <code>{{ transaction_ref }}</code></p>
+    <ul class="list-group list-group-flush mb-4">
+      <li class="list-group-item d-flex justify-content-between">
+        <span>Gói tập</span><strong>{{ package.name }} ({{ package.duration_months }} tháng)</strong>
+      </li>
+      <li class="list-group-item d-flex justify-content-between">
+        <span>Loại giao dịch</span>
+        <strong>{% if is_renewal %}Gia hạn gói tập{% else %}Đăng ký mới{% endif %}</strong>
+      </li>
+      <li class="list-group-item d-flex justify-content-between">
+        <span>Số tiền thanh toán</span>
+        <strong class="text-primary fs-5">{{ package.price | vnd }}</strong>
+      </li>
+    </ul>
+
+    <div class="d-grid gap-2">
+      {% for status, label, btn_class in [
+        ('SUCCESS', 'Xác nhận thanh toán thành công', 'btn-success'),
+        ('FAILED', 'Mô phỏng thanh toán thất bại', 'btn-outline-danger'),
+        ('CANCELLED', 'Hủy giao dịch', 'btn-outline-secondary')
+      ] %}
+        <form method="POST" action="{{ url_for('member.payment_callback') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="package_id" value="{{ package.id }}">
+          <input type="hidden" name="amount" value="{{ amount_str }}">
+          <input type="hidden" name="transaction_ref" value="{{ transaction_ref }}">
+          <input type="hidden" name="status" value="{{ status }}">
+          <input type="hidden" name="signature" value="{{ signatures[status] }}">
+          <button type="submit" class="btn {{ btn_class }} w-100">{{ label }}</button>
+        </form>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

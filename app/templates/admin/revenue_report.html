@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+{% block title %}Thống kê doanh thu theo tháng{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h3 class="fw-bold mb-1">Thống kê doanh thu theo tháng (UC-15.2)</h3>
+    <p class="text-muted mb-0">Tổng hợp từ các hóa đơn đã thanh toán (PAID) theo từng năm (BR-10).</p>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <label for="yearSelect" class="small text-muted mb-0">Chọn năm:</label>
+    <select id="yearSelect" class="form-select form-select-sm" style="width: 110px;">
+      {% for y in years %}
+        <option value="{{ y }}" {% if y == current_year %}selected{% endif %}>{{ y }}</option>
+      {% endfor %}
+    </select>
+    <a href="{{ url_for('admin.reports_dashboard') }}" class="btn btn-outline-secondary btn-sm">Tổng hợp</a>
+  </div>
+</div>
+
+<div id="apiError" class="alert alert-danger d-none">
+  Lỗi truy vấn dữ liệu. <button class="btn btn-sm btn-outline-danger ms-2" id="retryBtn">Tải lại</button>
+</div>
+<div id="emptyNotice" class="alert alert-info d-none">
+  Chưa có dữ liệu doanh thu trong năm đã chọn.
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body">
+    <div id="chartError" class="alert alert-warning small d-none">
+      Không thể khởi tạo biểu đồ Chart.js, vui lòng xem bảng số liệu bên dưới.
+    </div>
+    <canvas id="revenueBarChart" height="110"></canvas>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+    <h6 class="fw-bold mb-0">Bảng số liệu 12 tháng (<span id="tblYear">{{ current_year }}</span>)</h6>
+    <strong class="text-success">Tổng năm: <span id="totalYear">0 đ</span></strong>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Tháng</th>
+          <th class="text-end">Doanh thu (VNĐ)</th>
+        </tr>
+      </thead>
+      <tbody id="revenueTableBody">
+        <tr><td colspan="2" class="text-center text-muted py-3">Đang tải dữ liệu...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+  (function() {
+    const yearSelect = document.getElementById('yearSelect');
+    const apiError = document.getElementById('apiError');
+    const emptyNotice = document.getElementById('emptyNotice');
+    const chartError = document.getElementById('chartError');
+    const tbody = document.getElementById('revenueTableBody');
+    const totalEl = document.getElementById('totalYear');
+    const tblYear = document.getElementById('tblYear');
+    const labels = Array.from({length: 12}, (_, i) => 'Tháng ' + (i + 1));
+    let chartInstance = null;
+
+    function fmtVnd(v) {
+      return new Intl.NumberFormat('vi-VN').format(Math.round(v)) + ' đ';
+    }
+
+    async function loadRevenue(year) {
+      apiError.classList.add('d-none');
+      emptyNotice.classList.add('d-none');
+      chartError.classList.add('d-none');
+      tblYear.textContent = year;
+
+      try {
+        const res = await fetch('/api/reports/revenue?year=' + encodeURIComponent(year), { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+
+        if (data.isEmpty) {
+          emptyNotice.classList.remove('d-none');
+        }
+
+        totalEl.textContent = fmtVnd(data.totalYear);
+        tbody.innerHTML = data.monthlyData.map((val, idx) => `
+          <tr>
+            <td>Tháng ${idx + 1}</td>
+            <td class="text-end fw-semibold">${fmtVnd(val)}</td>
+          </tr>
+        `).join('');
+
+        try {
+          if (typeof Chart === 'undefined') throw new Error('Chart.js unavailable');
+          if (chartInstance) chartInstance.destroy();
+          chartInstance = new Chart(document.getElementById('revenueBarChart'), {
+            type: 'bar',
+            data: {
+              labels,
+              datasets: [{
+                label: 'Doanh thu năm ' + data.year + ' (VNĐ)',
+                data: data.monthlyData,
+                backgroundColor: 'rgba(13, 110, 253, 0.78)',
+                borderRadius: 4
+              }]
+            },
+            options: {
+              responsive: true,
+              scales: { y: { beginAtZero: true } }
+            }
+          });
+        } catch (ce) {
+          chartError.classList.remove('d-none');
+        }
+      } catch (err) {
+        apiError.classList.remove('d-none');
+      }
+    }
+
+    document.getElementById('retryBtn').addEventListener('click', () => loadRevenue(yearSelect.value));
+    yearSelect.addEventListener('change', () => loadRevenue(yearSelect.value));
+    loadRevenue(yearSelect.value);
+  })();
+</script>
+{% endblock %}

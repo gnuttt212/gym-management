@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% block title %}Xác nhận thanh toán tại quầy{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h3 class="fw-bold mb-1">Xác nhận thanh toán tại quầy (UC-06)</h3>
+    <p class="text-muted mb-0">Thu tiền mặt hoặc chuyển khoản, lập hóa đơn và kích hoạt/gia hạn gói tập.</p>
+  </div>
+  <a href="{{ url_for('counter.invoices') }}" class="btn btn-outline-dark">Tra cứu hóa đơn (UC-07)</a>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>#</th>
+          <th>Khách hàng</th>
+          <th>Gói tập</th>
+          <th>Số tiền</th>
+          <th>Ngày tạo</th>
+          <th style="width: 340px;">Xác nhận thu tiền</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for sub in pending_subs %}
+          <tr>
+            <td>#{{ sub.id }}</td>
+            <td>
+              <div class="fw-semibold">{{ sub.user.full_name }}</div>
+              <div class="small text-muted">{{ sub.user.email }} &bull; {{ sub.user.phone }}</div>
+            </td>
+            <td>{{ sub.package.name }} ({{ sub.package.duration_months }} tháng)</td>
+            <td class="fw-bold text-primary">{{ sub.package.price | vnd }}</td>
+            <td class="small text-muted">{{ sub.created_at.strftime('%d/%m/%Y %H:%M') if sub.created_at else '-' }}</td>
+            <td>
+              <div class="d-flex gap-2">
+                <form method="POST" action="{{ url_for('counter.confirm_payment', sub_id=sub.id) }}" class="d-flex gap-2 flex-grow-1">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <select name="payment_method" class="form-select form-select-sm" required>
+                    <option value="CASH">Tiền mặt</option>
+                    <option value="BANK_TRANSFER">Chuyển khoản</option>
+                  </select>
+                  <button type="submit" class="btn btn-success btn-sm text-nowrap">Xác nhận thu</button>
+                </form>
+                <form method="POST" action="{{ url_for('counter.cancel_subscription_request', sub_id=sub.id) }}" onsubmit="return confirm('Hủy yêu cầu thanh toán này?');">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-outline-danger btn-sm">Hủy</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-4">Không có yêu cầu nào đang chờ xác nhận thanh toán.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,143 @@
+{% extends 'base.html' %}
+{% block title %}Báo cáo thống kê{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h3 class="fw-bold mb-1">Báo cáo thống kê tổng hợp (UC-15)</h3>
+    <p class="text-muted mb-0">Chỉ Quản trị viên được phép xem thống kê tổng hợp (BR-10).</p>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <label for="yearSelect" class="small text-muted mb-0">Năm:</label>
+    <select id="yearSelect" class="form-select form-select-sm" style="width: 110px;">
+      {% for y in years %}
+        <option value="{{ y }}" {% if y == current_year %}selected{% endif %}>{{ y }}</option>
+      {% endfor %}
+    </select>
+    <a href="{{ url_for('admin.revenue_report') }}" class="btn btn-outline-primary btn-sm">Chi tiết doanh thu</a>
+  </div>
+</div>
+
+<div id="reportError" class="alert alert-danger d-none"></div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <div class="text-muted small">Hội viên đăng ký mới (năm <span class="lbl-year">{{ current_year }}</span>)</div>
+        <h3 class="fw-bold text-primary mb-0" id="kpiNewMembers">...</h3>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <div class="text-muted small">Tổng doanh thu (năm <span class="lbl-year">{{ current_year }}</span>)</div>
+        <h3 class="fw-bold text-success mb-0" id="kpiRevenue">...</h3>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <div class="text-muted small">Hội viên đang hoạt động (UC-15.3)</div>
+        <h3 class="fw-bold text-dark mb-0" id="kpiActiveMembers">...</h3>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white py-3">
+        <h6 class="fw-bold mb-0">Hội viên đăng ký theo tháng (UC-15.1)</h6>
+      </div>
+      <div class="card-body">
+        <canvas id="newMembersChart" height="220"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white py-3">
+        <h6 class="fw-bold mb-0">Doanh thu theo tháng (UC-15.2)</h6>
+      </div>
+      <div class="card-body">
+        <canvas id="revenueChart" height="220"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+  (function() {
+    const yearSelect = document.getElementById('yearSelect');
+    const errorBox = document.getElementById('reportError');
+    const labels = ['T1','T2','T3','T4','T5','T6','T7','T8','T9','T10','T11','T12'];
+    let membersChart = null;
+    let revChart = null;
+
+    function fmtVnd(v) {
+      return new Intl.NumberFormat('vi-VN').format(Math.round(v)) + ' đ';
+    }
+
+    async function loadOverview(year) {
+      errorBox.classList.add('d-none');
+      document.querySelectorAll('.lbl-year').forEach(el => el.textContent = year);
+      try {
+        const res = await fetch('/api/reports/overview?year=' + encodeURIComponent(year), { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+
+        document.getElementById('kpiNewMembers').textContent = data.totalNewMembers;
+        document.getElementById('kpiRevenue').textContent = fmtVnd(data.totalRevenue);
+        document.getElementById('kpiActiveMembers').textContent = data.activeMembers;
+
+        if (typeof Chart !== 'undefined') {
+          if (membersChart) membersChart.destroy();
+          if (revChart) revChart.destroy();
+
+          membersChart = new Chart(document.getElementById('newMembersChart'), {
+            type: 'line',
+            data: {
+              labels,
+              datasets: [{
+                label: 'Hội viên mới',
+                data: data.newMembersByMonth,
+                borderColor: '#0d6efd',
+                backgroundColor: 'rgba(13,110,253,0.15)',
+                fill: true,
+                tension: 0.3
+              }]
+            },
+            options: { responsive: true, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+          });
+
+          revChart = new Chart(document.getElementById('revenueChart'), {
+            type: 'bar',
+            data: {
+              labels,
+              datasets: [{
+                label: 'Doanh thu (VNĐ)',
+                data: data.monthlyRevenue,
+                backgroundColor: 'rgba(25,135,84,0.75)'
+              }]
+            },
+            options: { responsive: true, scales: { y: { beginAtZero: true } } }
+          });
+        }
+      } catch (err) {
+        errorBox.textContent = 'Không thể tải dữ liệu báo cáo. Vui lòng thử lại.';
+        errorBox.classList.remove('d-none');
+      }
+    }
+
+    yearSelect.addEventListener('change', () => loadOverview(yearSelect.value));
+    loadOverview(yearSelect.value);
+  })();
+</script>
+{% endblock %}

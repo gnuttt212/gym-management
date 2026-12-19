@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+{% block title %}Quản lý gói tập & bảng giá{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <h3 class="fw-bold mb-1">Quản lý gói tập & bảng giá (UC-12)</h3>
+  <p class="text-muted mb-0">Thay đổi giá gói tập chỉ áp dụng cho các giao dịch mới, không ảnh hưởng hóa đơn đã thanh toán (BR-09).</p>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white py-3">
+        <h6 class="fw-bold mb-0" id="pkgFormTitle">Thêm gói tập mới</h6>
+      </div>
+      <div class="card-body">
+        <form method="POST" action="{{ url_for('admin.save_package') }}" id="pkgForm">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="id" id="pkgId" value="">
+          <div class="mb-3">
+            <label class="form-label">Tên gói tập <span class="text-danger">*</span></label>
+            <input type="text" name="name" id="pkgName" class="form-control" required maxlength="100" placeholder="VD: Gói 3 tháng">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Thời hạn (tháng) <span class="text-danger">*</span></label>
+            <input type="number" name="duration_months" id="pkgDuration" class="form-control" required min="1" value="1">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Đơn giá (VNĐ) <span class="text-danger">*</span></label>
+            <input type="number" name="price" id="pkgPrice" class="form-control" required min="1000" step="1000" value="500000">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Mô tả</label>
+            <textarea name="description" id="pkgDesc" class="form-control" rows="2"></textarea>
+          </div>
+          <div class="form-check form-switch mb-3">
+            <input class="form-check-input" type="checkbox" name="is_active" id="pkgActive" checked>
+            <label class="form-check-label" for="pkgActive">Đang mở bán</label>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary flex-grow-1">Lưu gói tập</button>
+            <button type="button" class="btn btn-outline-secondary" id="pkgReset">Đặt lại</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card border-0 shadow-sm">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Tên gói</th>
+              <th>Thời hạn</th>
+              <th>Giá bán</th>
+              <th>Trạng thái</th>
+              <th class="text-end">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for pkg in packages %}
+              <tr>
+                <td>
+                  <div class="fw-semibold">{{ pkg.name }}</div>
+                  <div class="small text-muted">{{ pkg.description or '' }}</div>
+                </td>
+                <td>{{ pkg.duration_months }} tháng</td>
+                <td class="fw-bold text-primary">{{ pkg.price | vnd }}</td>
+                <td>
+                  <span class="badge {% if pkg.is_active %}bg-success{% else %}bg-secondary{% endif %}">
+                    {% if pkg.is_active %}Đang bán{% else %}Đã ẩn{% endif %}
+                  </span>
+                </td>
+                <td class="text-end">
+                  <button
+                    type="button"
+                    class="btn btn-outline-primary btn-sm edit-pkg"
+                    data-id="{{ pkg.id }}"
+                    data-name="{{ pkg.name }}"
+                    data-duration="{{ pkg.duration_months }}"
+                    data-price="{{ pkg.price }}"
+                    data-description="{{ pkg.description or '' }}"
+                    data-active="{{ '1' if pkg.is_active else '0' }}"
+                  >Sửa</button>
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="5" class="text-center text-muted py-4">Chưa có gói tập nào.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function() {
+    const title = document.getElementById('pkgFormTitle');
+    const idEl = document.getElementById('pkgId');
+    const nameEl = document.getElementById('pkgName');
+    const durEl = document.getElementById('pkgDuration');
+    const priceEl = document.getElementById('pkgPrice');
+    const descEl = document.getElementById('pkgDesc');
+    const actEl = document.getElementById('pkgActive');
+
+    document.querySelectorAll('.edit-pkg').forEach(btn => {
+      btn.addEventListener('click', () => {
+        title.textContent = 'Cập nhật gói tập #' + btn.dataset.id;
+        idEl.value = btn.dataset.id;
+        nameEl.value = btn.dataset.name;
+        durEl.value = btn.dataset.duration;
+        priceEl.value = parseFloat(btn.dataset.price);
+        descEl.value = btn.dataset.description;
+        actEl.checked = btn.dataset.active === '1';
+      });
+    });
+
+    document.getElementById('pkgReset').addEventListener('click', () => {
+      title.textContent = 'Thêm gói tập mới';
+      idEl.value = '';
+      document.getElementById('pkgForm').reset();
+      actEl.checked = true;
+    });
+  })();
+</script>
+{% endblock %}

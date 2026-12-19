@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+{% block title %}Tra cứu hóa đơn{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <h3 class="fw-bold mb-1">Tra cứu hóa đơn & lịch sử thanh toán (UC-07)</h3>
+  <p class="text-muted mb-0">Tìm kiếm chi tiết hóa đơn cả kênh trực tuyến và tại quầy.</p>
+</div>
+
+<form method="GET" action="{{ url_for('counter.invoices') }}" class="card border-0 shadow-sm mb-4">
+  <div class="card-body">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-4">
+        <label class="form-label small">Từ khóa (Tên, email, SĐT, mã GD, mã HĐ)</label>
+        <input type="text" name="q" class="form-control" value="{{ keyword }}" placeholder="Nhập từ khóa...">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small">Trạng thái</label>
+        <select name="status" class="form-select">
+          <option value="">Tất cả</option>
+          <option value="PAID" {% if status == 'PAID' %}selected{% endif %}>Đã thanh toán</option>
+          <option value="PENDING" {% if status == 'PENDING' %}selected{% endif %}>Chờ thanh toán</option>
+          <option value="FAILED" {% if status == 'FAILED' %}selected{% endif %}>Thất bại</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small">Từ ngày</label>
+        <input type="date" name="date_from" class="form-control" value="{{ date_from }}">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small">Đến ngày</label>
+        <input type="date" name="date_to" class="form-control" value="{{ date_to }}">
+      </div>
+      <div class="col-md-2 d-flex gap-2">
+        <button type="submit" class="btn btn-dark flex-grow-1">Lọc</button>
+        <a href="{{ url_for('counter.invoices') }}" class="btn btn-outline-secondary">Đặt lại</a>
+      </div>
+    </div>
+  </div>
+</form>
+
+<div class="card border-0 shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>#</th>
+          <th>Mã giao dịch</th>
+          <th>Hội viên</th>
+          <th>Gói tập</th>
+          <th>Số tiền</th>
+          <th>Phương thức</th>
+          <th>Trạng thái</th>
+          <th>Ngày tạo</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inv in invoices %}
+          <tr>
+            <td>{{ inv.id }}</td>
+            <td><code>{{ inv.transaction_ref or ('INV-' ~ inv.id) }}</code></td>
+            <td>
+              <div class="fw-semibold">{{ inv.user.full_name }}</div>
+              <div class="small text-muted">{{ inv.user.email }} &bull; {{ inv.user.phone }}</div>
+            </td>
+            <td>{{ inv.subscription.package.name if inv.subscription and inv.subscription.package else '-' }}</td>
+            <td class="fw-semibold">{{ inv.amount | vnd }}</td>
+            <td>{{ inv.payment_method | pay_method_label }}</td>
+            <td><span class="badge {% if inv.payment_status == 'PAID' %}bg-success{% else %}bg-secondary{% endif %}">{{ inv.payment_status | pay_status_label }}</span></td>
+            <td class="small text-muted">{{ inv.created_at.strftime('%d/%m/%Y %H:%M') if inv.created_at else '-' }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8" class="text-center text-muted py-4">Không tìm thấy hóa đơn phù hợp.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+{% block title %}Phân công huấn luyện viên{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <h3 class="fw-bold mb-1">Phân công huấn luyện viên thủ công (UC-09)</h3>
+  <p class="text-muted mb-0">Chỉ định hoặc điều chuyển HLV cho các gói tập đang chờ phân công hoặc đang hoạt động (BR-05).</p>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-header bg-white py-3">
+    <h6 class="fw-bold mb-0">Tải công việc Huấn luyện viên hiện tại</h6>
+  </div>
+  <div class="card-body">
+    <div class="row g-2">
+      {% for trainer, cnt in active_trainers %}
+        <div class="col-md-4 col-lg-3">
+          <div class="border rounded p-2 px-3 bg-light d-flex justify-content-between align-items-center">
+            <div>
+              <div class="fw-semibold small">{{ trainer.user.full_name }}</div>
+              <div class="text-muted" style="font-size: 0.78rem;">{{ trainer.specialty or 'Đa năng' }}</div>
+            </div>
+            <span class="badge {% if cnt >= trainer.max_members %}bg-danger{% else %}bg-success{% endif %}">
+              {{ cnt }} / {{ trainer.max_members }}
+            </span>
+          </div>
+        </div>
+      {% else %}
+        <div class="col-12 text-muted small">Chưa có huấn luyện viên đang hoạt động nào.</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-header bg-white py-3">
+    <h6 class="fw-bold mb-0 text-warning">Gói tập đang chờ phân công HLV ({{ pending_subs | length }})</h6>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>#</th>
+          <th>Hội viên</th>
+          <th>Gói tập</th>
+          <th>Thời hạn</th>
+          <th style="width: 320px;">Gán HLV</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for sub in pending_subs %}
+          <tr>
+            <td>#{{ sub.id }}</td>
+            <td>{{ sub.user.full_name }} <div class="small text-muted">{{ sub.user.email }}</div></td>
+            <td>{{ sub.package.name }}</td>
+            <td class="small">{{ sub.start_date.strftime('%d/%m/%Y') if sub.start_date else '-' }} – {{ sub.end_date.strftime('%d/%m/%Y') if sub.end_date else '-' }}</td>
+            <td>
+              <form method="POST" action="{{ url_for('admin.assign_trainer', sub_id=sub.id) }}" class="d-flex gap-2">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <select name="trainer_id" class="form-select form-select-sm" required>
+                  <option value="">-- Chọn HLV --</option>
+                  {% for trainer, cnt in active_trainers %}
+                    <option value="{{ trainer.user_id }}">{{ trainer.user.full_name }} ({{ cnt }}/{{ trainer.max_members }})</option>
+                  {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-primary btn-sm text-nowrap">Gán HLV</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="text-center text-muted py-3">Không có gói tập nào đang chờ phân công HLV.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white py-3">
+    <h6 class="fw-bold mb-0">Điều chuyển HLV cho các gói còn hạn</h6>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>#</th>
+          <th>Hội viên</th>
+          <th>Gói tập</th>
+          <th>Trạng thái</th>
+          <th>HLV hiện tại</th>
+          <th style="width: 320px;">Đổi HLV</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for sub in active_subs %}
+          <tr>
+            <td>#{{ sub.id }}</td>
+            <td>{{ sub.user.full_name }}</td>
+            <td>{{ sub.package.name }}</td>
+            <td>
+              <span class="badge {% if sub.status == 'ACTIVE' %}bg-success{% else %}bg-warning text-dark{% endif %}">
+                {{ sub.status | sub_status_label }}
+              </span>
+            </td>
+            <td>{{ sub.trainer.user.full_name if sub.trainer and sub.trainer.user else 'Chưa gán' }}</td>
+            <td>
+              <form method="POST" action="{{ url_for('admin.assign_trainer', sub_id=sub.id) }}" class="d-flex gap-2">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <select name="trainer_id" class="form-select form-select-sm" required>
+                  <option value="">-- Chọn HLV mới --</option>
+                  {% for trainer, cnt in active_trainers %}
+                    <option value="{{ trainer.user_id }}" {% if sub.trainer_id == trainer.user_id %}selected{% endif %}>
+                      {{ trainer.user.full_name }} ({{ cnt }}/{{ trainer.max_members }})
+                    </option>
+                  {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-outline-primary btn-sm text-nowrap">Lưu</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-3">Chưa có gói tập nào đang hoạt động.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

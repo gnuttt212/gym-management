@@ -2,17 +2,167 @@
 {% block title %}Trang chủ hệ thống{% endblock %}
 
 {% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h3 class="fw-bold mb-1">Xin chào, {{ current_user.full_name }}</h3>
+    <p class="text-muted mb-0">Vai trò: <span class="badge bg-primary">{{ current_user.role | role_label }}</span></p>
+  </div>
+</div>
+
+{% if current_user.role.name in ['CUSTOMER', 'MEMBER'] %}
+  <div class="row g-3 mb-4">
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="text-muted small mb-1">Gói tập hiện tại</div>
+          {% if latest_sub %}
+            <h5 class="fw-bold mb-1">{{ latest_sub.package.name }}</h5>
+            <div class="small text-muted mb-2">Hạn đến: {{ latest_sub.end_date.strftime('%d/%m/%Y') }}</div>
+            <span class="badge {% if latest_sub.status == 'ACTIVE' %}bg-success{% else %}bg-warning text-dark{% endif %}">
+              {{ latest_sub.status | sub_status_label }}
+            </span>
+          {% else %}
+            <h5 class="fw-bold text-secondary mb-2">Chưa có gói còn hạn</h5>
+          {% endif %}
+          <div class="mt-3">
+            <a href="{{ url_for('member.packages') }}" class="btn btn-primary btn-sm">
+              {% if latest_sub %}Gia hạn gói tập{% else %}Đăng ký gói tập{% endif %}
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="text-muted small mb-1">Kế hoạch tập luyện</div>
+          {% if active_plan %}
+            <h5 class="fw-bold mb-1">Đang áp dụng</h5>
+            <div class="small text-muted mb-2">Cập nhật: {{ active_plan.created_date.strftime('%d/%m/%Y') }}</div>
+            <a href="{{ url_for('member.my_workout_plan') }}" class="btn btn-outline-primary btn-sm mt-2">Xem lịch tập</a>
+          {% elif current_user.role.name == 'MEMBER' %}
+            <h5 class="fw-bold text-secondary mb-2">Chưa có giáo án</h5>
+            <a href="{{ url_for('member.my_workout_plan') }}" class="btn btn-outline-secondary btn-sm mt-2">Kiểm tra lịch tập</a>
+          {% else %}
+            <p class="small text-muted mb-0">Kích hoạt tư cách Hội viên bằng cách đăng ký gói tập để xem giáo án cá nhân.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="text-muted small mb-1">Lịch sử hóa đơn</div>
+          <h3 class="fw-bold mb-2">{{ invoice_count }}</h3>
+          <a href="{{ url_for('member.my_invoices') }}" class="btn btn-outline-dark btn-sm">Xem hóa đơn</a>
+        </div>
+      </div>
+    </div>
+  </div>
+{% elif current_user.role.name == 'RECEPTIONIST' %}
+  <div class="row g-3 mb-4">
+    <div class="col-md-6">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="text-muted small">Tài khoản khách hàng / hội viên</div>
+          <h3 class="fw-bold my-2">{{ customer_count }}</h3>
+          <a href="{{ url_for('counter.register_customer') }}" class="btn btn-primary btn-sm">Tạo tài khoản khách hàng (UC-01)</a>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="text-muted small">Yêu cầu chờ Thu ngân</div>
+          <h3 class="fw-bold my-2">{{ pending_payment_count }}</h3>
+          <a href="{{ url_for('counter.subscriptions') }}" class="btn btn-outline-primary btn-sm">Tiếp nhận đăng ký tại quầy (UC-05)</a>
+        </div>
+      </div>
+    </div>
+  </div>
+{% elif current_user.role.name == 'CASHIER' %}
+  <div class="row g-3 mb-4">
+    <div class="col-md-6">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="text-muted small">Yêu cầu chờ xác nhận thanh toán</div>
+          <h3 class="fw-bold my-2 text-warning">{{ pending_payment_count }}</h3>
+          <a href="{{ url_for('counter.pending_payments') }}" class="btn btn-primary btn-sm">Thu tiền & xác nhận (UC-06)</a>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="text-muted small">Hóa đơn đã thanh toán</div>
+          <h3 class="fw-bold my-2 text-success">{{ paid_invoice_count }}</h3>
+          <a href="{{ url_for('counter.invoices') }}" class="btn btn-outline-dark btn-sm">Tra cứu hóa đơn (UC-07)</a>
+        </div>
+      </div>
+    </div>
+  </div>
+{% elif current_user.role.name == 'TRAINER' %}
+  <div class="row g-3 mb-4">
+    <div class="col-md-6">
+      <div class="card border-0 shadow-sm">
+        <div class="card-body">
+          <div class="text-muted small">Hội viên đang phụ trách (còn hạn gói)</div>
+          <h3 class="fw-bold my-2">{{ assigned_count }}</h3>
+          <a href="{{ url_for('trainer.members') }}" class="btn btn-primary btn-sm">Thiết lập kế hoạch tập (UC-10)</a>
+        </div>
+      </div>
+    </div>
+  </div>
+{% elif current_user.role.name == 'ADMIN' %}
+  <div class="row g-3 mb-4">
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="text-muted small">Hội viên đang hoạt động</div>
+          <h3 class="fw-bold my-2 text-success">{{ active_members }}</h3>
+          <a href="{{ url_for('admin.reports_dashboard') }}" class="btn btn-outline-success btn-sm">Xem thống kê (UC-15)</a>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="text-muted small">Gói chờ phân công HLV</div>
+          <h3 class="fw-bold my-2 text-warning">{{ pending_assign_count }}</h3>
+          <a href="{{ url_for('admin.assignments') }}" class="btn btn-outline-warning btn-sm">Phân công thủ công (UC-09)</a>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="text-muted small">Email gửi lỗi</div>
+          <h3 class="fw-bold my-2 {% if failed_email_count %}text-danger{% else %}text-secondary{% endif %}">{{ failed_email_count }}</h3>
+          <a href="{{ url_for('admin.failed_emails') }}" class="btn btn-outline-danger btn-sm">Kiểm tra & gửi lại (UC-16)</a>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="d-flex flex-wrap gap-2 mb-4">
+    <a href="{{ url_for('admin.packages') }}" class="btn btn-light border">Quản lý gói tập (UC-12)</a>
+    <a href="{{ url_for('admin.exercises') }}" class="btn btn-light border">Quản lý bài tập (UC-13)</a>
+    <a href="{{ url_for('admin.settings') }}" class="btn btn-light border">Giới hạn ngày tập (UC-14)</a>
+    <a href="{{ url_for('admin.staff') }}" class="btn btn-light border">Quản lý nhân viên (UC-17)</a>
+    <a href="{{ url_for('admin.revenue_report') }}" class="btn btn-light border">Doanh thu theo tháng (UC-15.2)</a>
+  </div>
+{% endif %}
+
 <div class="card shadow-sm border-0">
   <div class="card-body p-4">
-    <h5 class="fw-bold mb-3">Thông tin phiên đăng nhập hiện tại</h5>
-    <ul class="list-group list-group-flush">
-      <li class="list-group-item"><strong>Họ và tên:</strong> {{ current_user.full_name }}</li>
-      <li class="list-group-item"><strong>Email:</strong> {{ current_user.email }}</li>
-      <li class="list-group-item"><strong>Số điện thoại:</strong> {{ current_user.phone }}</li>
-      <li class="list-group-item"><strong>Giới tính / Năm sinh:</strong> {{ current_user.gender }} - {{ current_user.birth_year }}</li>
-      <li class="list-group-item"><strong>Vai trò (Role):</strong> <span class="badge bg-primary">{{ current_user.role.name }}</span></li>
-      <li class="list-group-item"><strong>Trạng thái (Status):</strong> <span class="badge bg-success">{{ current_user.status }}</span></li>
-    </ul>
+    <h6 class="fw-bold mb-3 text-muted">Thông tin tài khoản</h6>
+    <div class="row g-2 small">
+      <div class="col-md-6"><strong>Email:</strong> {{ current_user.email }}</div>
+      <div class="col-md-6"><strong>Số điện thoại:</strong> {{ current_user.phone }}</div>
+      <div class="col-md-6"><strong>Giới tính / Năm sinh:</strong> {{ current_user.gender }} - {{ current_user.birth_year }}</div>
+      <div class="col-md-6"><strong>Trạng thái:</strong> <span class="badge bg-success">{{ current_user.status }}</span></div>
+    </div>
   </div>
 </div>
 {% endblock %}

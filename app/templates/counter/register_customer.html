@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% block title %}Tạo tài khoản khách hàng{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm border-0 mx-auto" style="max-width: 640px;">
+  <div class="card-body p-4">
+    <h4 class="fw-bold mb-1">Tạo tài khoản khách hàng tại quầy (UC-01)</h4>
+    <p class="text-muted small mb-4">Bắt buộc đầy đủ thông tin theo BR-01. Nếu để trống mật khẩu, hệ thống đặt mặc định <code>Gym@123456</code>.</p>
+
+    <form method="POST" action="{{ url_for('counter.register_customer') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row g-3">
+        <div class="col-md-12">
+          <label class="form-label">Họ và tên <span class="text-danger">*</span></label>
+          <input type="text" name="full_name" class="form-control" required maxlength="100" value="{{ form_data.get('full_name', '') }}">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Email <span class="text-danger">*</span></label>
+          <input type="email" name="email" class="form-control" required maxlength="120" value="{{ form_data.get('email', '') }}">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Số điện thoại <span class="text-danger">*</span></label>
+          <input type="text" name="phone" class="form-control" required value="{{ form_data.get('phone', '') }}">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Giới tính <span class="text-danger">*</span></label>
+          <select name="gender" class="form-select" required>
+            <option value="">-- Chọn giới tính --</option>
+            {% for g in ['Nam', 'Nữ', 'Khác'] %}
+              <option value="{{ g }}" {% if form_data.get('gender') == g %}selected{% endif %}>{{ g }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Năm sinh <span class="text-danger">*</span></label>
+          <input type="number" name="birth_year" class="form-control" required min="1930" max="2016" value="{{ form_data.get('birth_year', '') }}">
+        </div>
+        <div class="col-md-12">
+          <label class="form-label">Mật khẩu tạm (tùy chọn)</label>
+          <input type="password" name="password" class="form-control" placeholder="Mặc định: Gym@123456">
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-end gap-2 mt-4">
+        <a href="{{ url_for('counter.subscriptions') }}" class="btn btn-outline-secondary">Hủy</a>
+        <button type="submit" class="btn btn-primary">Tạo tài khoản</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

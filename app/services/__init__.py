@@ -1,1 +1,1 @@
-"""Background tasks and external service integrations."""
+"""Service layer for background tasks, payments, email, and trainer assignment."""

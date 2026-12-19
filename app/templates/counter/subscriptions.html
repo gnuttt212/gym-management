@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+{% block title %}Đăng ký gói tập tại quầy{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h3 class="fw-bold mb-1">Tiếp nhận đăng ký gói tập tại quầy (UC-05)</h3>
+    <p class="text-muted mb-0">Tra cứu khách hàng và tạo yêu cầu thu phí chuyển sang Thu ngân.</p>
+  </div>
+  <a href="{{ url_for('counter.register_customer') }}" class="btn btn-primary">+ Tạo tài khoản khách mới</a>
+</div>
+
+<form method="GET" action="{{ url_for('counter.subscriptions') }}" class="card border-0 shadow-sm mb-4">
+  <div class="card-body">
+    <div class="input-group">
+      <input type="text" name="q" class="form-control" placeholder="Tìm theo họ tên, email hoặc số điện thoại..." value="{{ keyword }}">
+      <button type="submit" class="btn btn-dark">Tìm kiếm</button>
+      {% if keyword %}
+        <a href="{{ url_for('counter.subscriptions') }}" class="btn btn-outline-secondary">Xóa lọc</a>
+      {% endif %}
+    </div>
+  </div>
+</form>
+
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-header bg-white py-3">
+    <h6 class="fw-bold mb-0">Danh sách khách hàng / hội viên</h6>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Khách hàng</th>
+          <th>Email / SĐT</th>
+          <th>Vai trò</th>
+          <th>Gói hiện tại</th>
+          <th style="width: 340px;">Tạo yêu cầu đăng ký / gia hạn</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in customers %}
+          {% set current_sub = latest_sub_map.get(c.id) %}
+          <tr>
+            <td class="fw-semibold">{{ c.full_name }}</td>
+            <td class="small">{{ c.email }}<br><span class="text-muted">{{ c.phone }}</span></td>
+            <td><span class="badge bg-info text-dark">{{ c.role | role_label }}</span></td>
+            <td class="small">
+              {% if current_sub %}
+                <strong>{{ current_sub.package.name }}</strong><br>
+                Hạn: {{ current_sub.end_date.strftime('%d/%m/%Y') }}
+              {% else %}
+                <span class="text-muted">Chưa có gói còn hạn</span>
+              {% endif %}
+            </td>
+            <td>
+              <form method="POST" action="{{ url_for('counter.create_subscription_request') }}" class="d-flex gap-2">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="user_id" value="{{ c.id }}">
+                <select name="package_id" class="form-select form-select-sm" required>
+                  <option value="">-- Chọn gói --</option>
+                  {% for pkg in packages %}
+                    <option value="{{ pkg.id }}">{{ pkg.name }} ({{ pkg.price | vnd }})</option>
+                  {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-sm btn-primary text-nowrap">Gửi Thu ngân</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="text-center text-muted py-4">Không tìm thấy khách hàng phù hợp.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white py-3">
+    <h6 class="fw-bold mb-0">Yêu cầu đang chờ Thu ngân xác nhận</h6>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>#</th>
+          <th>Khách hàng</th>
+          <th>Gói tập</th>
+          <th>Giá hiện tại</th>
+          <th>Trạng thái</th>
+          <th class="text-end">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for sub in pending_subs %}
+          <tr>
+            <td>#{{ sub.id }}</td>
+            <td>{{ sub.user.full_name }} ({{ sub.user.email }})</td>
+            <td>{{ sub.package.name }}</td>
+            <td class="fw-semibold">{{ sub.package.price | vnd }}</td>
+            <td><span class="badge bg-warning text-dark">{{ sub.status | sub_status_label }}</span></td>
+            <td class="text-end">
+              <form method="POST" action="{{ url_for('counter.cancel_subscription_request', sub_id=sub.id) }}" class="d-inline" onsubmit="return confirm('Hủy yêu cầu đăng ký này?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-outline-danger btn-sm">Hủy</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-3">Không có yêu cầu nào đang chờ thanh toán.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

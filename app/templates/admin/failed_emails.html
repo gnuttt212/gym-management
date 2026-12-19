@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+{% block title %}Quản lý email gửi lỗi & hàng đợi{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h3 class="fw-bold mb-1">Theo dõi email xác nhận & hàng đợi tác vụ (UC-16)</h3>
+    <p class="text-muted mb-0">Lỗi gửi email không hủy gói tập hay hóa đơn (BR-03). Có thể thử gửi lại tại đây.</p>
+  </div>
+  <form method="POST" action="{{ url_for('admin.run_jobs_now') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-primary btn-sm">Chạy hàng đợi job ngay</button>
+  </form>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-header bg-white py-3">
+    <h6 class="fw-bold mb-0 text-danger">Email gửi lỗi ({{ emails | length }})</h6>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>#</th>
+          <th>Người nhận</th>
+          <th>Tiêu đề</th>
+          <th>Lỗi</th>
+          <th class="text-end">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for notif in emails %}
+          <tr>
+            <td>#{{ notif.id }}</td>
+            <td>{{ notif.user.email if notif.user else '-' }}</td>
+            <td>{{ notif.title }}</td>
+            <td class="small text-danger">{{ notif.error_message or '-' }}</td>
+            <td class="text-end">
+              <form method="POST" action="{{ url_for('admin.retry_email', notification_id=notif.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-outline-danger btn-sm">Gửi lại</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="text-center text-muted py-3">Không có email nào gửi lỗi.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white py-3">
+    <h6 class="fw-bold mb-0">Job đang chờ hoặc lỗi ({{ pending_jobs | length }})</h6>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>#</th>
+          <th>Loại job</th>
+          <th>Trạng thái</th>
+          <th>Thử lại</th>
+          <th>Lỗi gần nhất</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for job in pending_jobs %}
+          <tr>
+            <td>#{{ job.id }}</td>
+            <td><code>{{ job.job_type }}</code></td>
+            <td><span class="badge {% if job.status == 'FAILED' %}bg-danger{% else %}bg-warning text-dark{% endif %}">{{ job.status }}</span></td>
+            <td>{{ job.attempts }} / {{ job.max_attempts }}</td>
+            <td class="small text-muted">{{ job.last_error or '-' }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="text-center text-muted py-3">Hàng đợi hiện đang trống.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
