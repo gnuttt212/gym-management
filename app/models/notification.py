@@ -2,25 +2,35 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, JSON, String, Text
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Column,
+    DateTime,
+    ForeignKey,
+    String,
+    Text,
+    select,
+)
+from sqlalchemy.orm import relationship
 
+from app.extensions import db
 from app.models.base import BaseModel
 
 
 class Notification(BaseModel):
     __tablename__ = 'notifications'
 
-    user_id: Mapped[int] = mapped_column(ForeignKey('users.id'), nullable=False)
-    channel: Mapped[str | None] = mapped_column(String(20))
-    type: Mapped[str | None] = mapped_column(String(30))
-    title: Mapped[str | None] = mapped_column(String(200))
-    content: Mapped[str | None] = mapped_column(Text)
-    meta_data: Mapped[dict | None] = mapped_column(JSON)
-    status: Mapped[str] = mapped_column(String(20), nullable=False, default='PENDING')
-    is_read: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    error_message: Mapped[str | None] = mapped_column(Text)
-    sent_at: Mapped[datetime | None] = mapped_column(DateTime)
+    user_id = Column(ForeignKey('users.id'), nullable=False)
+    channel = Column(String(20))
+    type = Column(String(30))
+    title = Column(String(200))
+    content = Column(Text)
+    meta_data = Column(JSON)
+    status = Column(String(20), nullable=False, default='PENDING')
+    is_read = Column(Boolean, nullable=False, default=False)
+    error_message = Column(Text)
+    sent_at = Column(DateTime)
 
     user = relationship('User')
 
@@ -29,21 +39,57 @@ class Notification(BaseModel):
         cls,
         user_id: int,
         channel: str,
-        type: str,
+        notif_type: str,
         title: str,
         content: str,
-        meta_data: dict,
-    ) -> 'Notification':
-        raise NotImplementedError('Notification.create_notification is not implemented yet')
+        meta_data: dict | None,
+    ) -> Notification:
+        notification = cls(
+            user_id=user_id,
+            channel=channel,
+            type=notif_type,
+            title=title,
+            content=content,
+            meta_data=meta_data,
+            status='PENDING',
+            is_read=False,
+        )
+        db.session.add(notification)
+        db.session.flush()
+        return notification
 
     @classmethod
-    def mark_as_read(cls, notification_id: int) -> bool:
-        raise NotImplementedError('Notification.mark_as_read is not implemented yet')
+    def update_status(
+        cls,
+        notification_id: int,
+        status: str,
+        error_message: str | None,
+        sent_at: datetime | None,
+    ) -> Notification | None:
+        notification = db.session.get(cls, notification_id)
+        if notification is None:
+            return None
+        notification.status = status
+        notification.error_message = error_message
+        notification.sent_at = sent_at
+        db.session.flush()
+        return notification
 
     @classmethod
-    def get_unread_by_user(cls, user_id: int) -> list['Notification']:
-        raise NotImplementedError('Notification.get_unread_by_user is not implemented yet')
+    def get_by_user(
+        cls, user_id: int, channel: str | None = None
+    ) -> list[Notification]:
+        stmt = select(cls).where(cls.user_id == user_id)
+        if channel is not None:
+            stmt = stmt.where(cls.channel == channel)
+        stmt = stmt.order_by(cls.created_at.desc(), cls.id.desc())
+        return list(db.session.scalars(stmt).all())
 
     @classmethod
-    def get_failed_notifications(cls) -> list['Notification']:
-        raise NotImplementedError('Notification.get_failed_notifications is not implemented yet')
+    def get_failed_emails(cls) -> list[Notification]:
+        stmt = (
+            select(cls)
+            .where(cls.channel == 'EMAIL', cls.status == 'FAILED')
+            .order_by(cls.id)
+        )
+        return list(db.session.scalars(stmt).all())

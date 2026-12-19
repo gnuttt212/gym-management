@@ -11,7 +11,9 @@ from flask import (
     url_for,
 )
 from flask_login import current_user, login_required, login_user, logout_user
+from sqlalchemy.exc import IntegrityError
 
+from app.extensions import db
 from app.models.user import User, UserRoleEnum
 from app.utils import is_safe_next_url
 
@@ -25,7 +27,7 @@ ALLOWED_GENDERS = ('Nam', 'Nữ', 'Khác')
 def _redirect_by_role(user: User):
     role_routes = {
         UserRoleEnum.ADMIN: 'main.index',
-        UserRoleEnum.USER: 'main.index',
+        UserRoleEnum.CUSTOMER: 'main.index',
         UserRoleEnum.MEMBER: 'main.index',
         UserRoleEnum.RECEPTIONIST: 'main.index',
         UserRoleEnum.CASHIER: 'main.index',
@@ -88,17 +90,23 @@ def register():
             flash('Năm sinh không hợp lệ.', 'danger')
             return render_template('auth/register.html', form_data=form_data)
 
-        user, error_msg = User.register_customer(
-            full_name=form_data['full_name'],
-            email=form_data['email'],
-            password=password,
-            phone=form_data['phone'],
-            gender=form_data['gender'],
-            birth_year=birth_year_int
-        )
+        if User.get_by_email(form_data['email']):
+            flash('Email này đã được đăng ký. Vui lòng sử dụng email khác.', 'danger')
+            return render_template('auth/register.html', form_data=form_data)
 
-        if error_msg or not user:
-            flash(error_msg, 'danger')
+        try:
+            User.register_customer(
+                full_name=form_data['full_name'],
+                email=form_data['email'],
+                password=password,
+                phone=form_data['phone'],
+                gender=form_data['gender'],
+                birth_year=birth_year_int
+            )
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            flash('Email này đã được đăng ký. Vui lòng sử dụng email khác.', 'danger')
             return render_template('auth/register.html', form_data=form_data)
 
         flash('Đăng ký tài khoản thành công! Vui lòng đăng nhập.', 'success')
@@ -121,9 +129,9 @@ def login():
             flash('Vui lòng nhập đầy đủ Email và Mật khẩu.', 'danger')
             return render_template('auth/login.html', email=email)
 
-        user, error_msg = User.authenticate(email, password)
-        if error_msg or not user:
-            flash(error_msg, 'danger')
+        user = User.authenticate(email, password)
+        if not user:
+            flash('Email hoặc mật khẩu không chính xác.', 'danger')
             return render_template('auth/login.html', email=email)
 
         login_user(user, remember=remember)

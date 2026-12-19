@@ -1,9 +1,11 @@
+from __future__ import annotations
+
+from datetime import date
 from enum import Enum as RoleEnum
 
 from flask_login import UserMixin
-from sqlalchemy import Enum, ForeignKey, Integer, String
-from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import Column, DateTime, Enum, ForeignKey, Integer, String, func, select
+from sqlalchemy.orm import relationship
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.extensions import db, login_manager
@@ -12,34 +14,54 @@ from app.models.base import BaseModel
 
 class UserRoleEnum(RoleEnum):
     ADMIN = 1
-    USER = 2
+    CUSTOMER = 2
     MEMBER = 3
     RECEPTIONIST = 4
     CASHIER = 5
     TRAINER = 6
 
 
+STAFF_ROLES = (
+    UserRoleEnum.ADMIN,
+    UserRoleEnum.RECEPTIONIST,
+    UserRoleEnum.CASHIER,
+    UserRoleEnum.TRAINER,
+)
+
+
 class User(UserMixin, BaseModel):
     __tablename__ = "users"
 
-    full_name: Mapped[str] = mapped_column(String(100), nullable=False)
-    email: Mapped[str] = mapped_column(
-        String(120), unique=True, nullable=False, index=True
+    full_name = Column(String(100), nullable=False)
+    email = Column(String(120), unique=True, nullable=False, index=True)
+    password_hash = Column(String(255), nullable=False)
+    phone = Column(String(20), nullable=False)
+    gender = Column(String(10), nullable=False)  # Nam, Nữ, Khác
+    birth_year = Column(Integer, nullable=False)
+    role = Column(
+        Enum(UserRoleEnum), default=UserRoleEnum.CUSTOMER, nullable=False
     )
-    password: Mapped[str] = mapped_column(String(255), nullable=False)
-    phone: Mapped[str] = mapped_column(String(20), nullable=False)
-    gender: Mapped[str] = mapped_column(String(10), nullable=False)  # Nam, Nữ, Khác
-    birth_year: Mapped[int] = mapped_column(Integer, nullable=False)
-    role: Mapped[UserRoleEnum] = mapped_column(
-        Enum(UserRoleEnum), default=UserRoleEnum.USER, nullable=False
+    status = Column(String(20), default="ACTIVE", nullable=False)  # ACTIVE, LOCKED
+
+    trainer_profile = relationship(
+        "Trainer", back_populates="user", uselist=False
     )
-    status: Mapped[str] = mapped_column(
-        String(20), default="ACTIVE", nullable=False
-    )  # ACTIVE, LOCKED
 
     @property
     def is_active(self) -> bool:  # pyright: ignore[reportIncompatibleMethodOverride]
         return self.status != "LOCKED"
+
+    @classmethod
+    def get_by_id(cls, user_id: int) -> User | None:
+        return db.session.get(cls, user_id)
+
+    @classmethod
+    def get_by_email(cls, email: str | None) -> User | None:
+        if not email:
+            return None
+        normalized_email = email.strip().lower()
+        stmt = select(cls).where(func.lower(cls.email) == normalized_email)
+        return db.session.execute(stmt).scalar_one_or_none()
 
     @classmethod
     def register_customer(
@@ -50,57 +72,158 @@ class User(UserMixin, BaseModel):
         phone: str,
         gender: str,
         birth_year: int,
-    ) -> tuple["User | None", str]:
-        normalized_email = email.strip().lower()
-        if cls.query.filter_by(email=normalized_email).first():
-            return None, "Email này đã được đăng ký. Vui lòng sử dụng email khác."
-
-        new_user = cls(
+    ) -> User:
+        user = cls(
             full_name=full_name.strip(),
-            email=normalized_email,
-            password=generate_password_hash(password),
+            email=email.strip().lower(),
+            password_hash=generate_password_hash(password),
             phone=phone.strip(),
             gender=gender,
             birth_year=birth_year,
-            role=UserRoleEnum.USER,
+            role=UserRoleEnum.CUSTOMER,
             status="ACTIVE",
         )
-        db.session.add(new_user)
-        try:
-            db.session.commit()
-        except IntegrityError:
-            db.session.rollback()
-            return None, "Email này đã được đăng ký. Vui lòng sử dụng email khác."
-        return new_user, ""
+        db.session.add(user)
+        db.session.flush()
+        return user
 
     @classmethod
-    def authenticate(cls, email: str, password: str) -> tuple["User | None", str]:
-        user = cls.query.filter_by(email=email.strip().lower()).first()
-        if not user or not check_password_hash(user.password, password):
-            return None, "Email hoặc mật khẩu không chính xác."
-
+    def authenticate(cls, email: str, password: str) -> User | None:
+        user = cls.get_by_email(email)
+        if user is None or not check_password_hash(user.password_hash, password):
+            return None
         if user.status == "LOCKED":
-            return None, "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ Quản trị viên."
-
-        return user, ""
+            return None
+        return user
 
     @classmethod
-    def activate_member_role(cls, user_id: int) -> bool:
-        user = db.session.get(cls, user_id)
-        if not user:
-            return False
-        if user.role == UserRoleEnum.USER:
+    def activate_member_role(cls, user_id: int) -> User | None:
+        user = cls.get_by_id(user_id)
+        if user is None:
+            return None
+        if user.role == UserRoleEnum.CUSTOMER:
             user.role = UserRoleEnum.MEMBER
-            db.session.commit()
-        return True
+            db.session.flush()
+        return user
+
+    @classmethod
+    def get_staff_list(cls) -> list[User]:
+        stmt = (
+            select(cls)
+            .where(cls.role.in_(STAFF_ROLES))
+            .order_by(cls.full_name, cls.id)
+        )
+        return list(db.session.scalars(stmt).all())
+
+    @classmethod
+    def create_staff(
+        cls,
+        full_name: str,
+        email: str,
+        password: str,
+        phone: str,
+        gender: str,
+        birth_year: int,
+        role: UserRoleEnum,
+    ) -> User:
+        user = cls(
+            full_name=full_name.strip(),
+            email=email.strip().lower(),
+            password_hash=generate_password_hash(password),
+            phone=phone.strip(),
+            gender=gender,
+            birth_year=birth_year,
+            role=role,
+            status="ACTIVE",
+        )
+        db.session.add(user)
+        db.session.flush()
+        return user
+
+    @classmethod
+    def update_staff(
+        cls, user_id: int, role: UserRoleEnum, status: str
+    ) -> User | None:
+        user = cls.get_by_id(user_id)
+        if user is None:
+            return None
+        user.role = role
+        user.status = status
+        db.session.flush()
+        return user
 
 
-class Trainer(User):
+class Trainer(db.Model):
     __tablename__ = "trainers"
 
-    id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id"), primary_key=True)
-    specialty: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    max_members: Mapped[int] = mapped_column(Integer, default=15, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    specialty = Column(String(100), nullable=True)
+    max_members = Column(Integer, default=15, nullable=False)
+    created_at = Column(DateTime, default=func.now(), nullable=False)
+    updated_at = Column(
+        DateTime, default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+    user = relationship("User", back_populates="trainer_profile")
+
+    @classmethod
+    def get_by_id(cls, user_id: int) -> Trainer | None:
+        return db.session.get(cls, user_id)
+
+    @classmethod
+    def get_all_with_active_counts(
+        cls, for_update: bool = False
+    ) -> list[tuple[Trainer, int]]:
+        from app.models.package import ACTIVE_SUBSCRIPTION_STATUSES, Subscription
+
+        stmt = select(cls).order_by(cls.user_id)
+        if for_update:
+            stmt = stmt.with_for_update()
+        trainers = list(db.session.scalars(stmt).all())
+        if not trainers:
+            return []
+
+        trainer_ids = [trainer.user_id for trainer in trainers]
+        counts_stmt = (
+            select(Subscription.trainer_id, func.count(Subscription.id))
+            .where(
+                Subscription.trainer_id.in_(trainer_ids),
+                Subscription.status.in_(ACTIVE_SUBSCRIPTION_STATUSES),
+                Subscription.end_date.is_not(None),
+                Subscription.end_date >= date.today(),
+            )
+            .group_by(Subscription.trainer_id)
+        )
+        counts = {
+            trainer_id: int(count)
+            for trainer_id, count in db.session.execute(counts_stmt).all()
+        }
+        return [
+            (trainer, counts.get(trainer.user_id, 0)) for trainer in trainers
+        ]
+
+    @classmethod
+    def ensure_profile(
+        cls,
+        user_id: int,
+        specialty: str | None = None,
+        max_members: int | None = None,
+    ) -> Trainer:
+        trainer = cls.get_by_id(user_id)
+        if trainer is None:
+            trainer = cls(
+                user_id=user_id,
+                specialty=specialty,
+                max_members=max_members if max_members is not None else 15,
+            )
+            db.session.add(trainer)
+        else:
+            if specialty is not None:
+                trainer.specialty = specialty
+            if max_members is not None:
+                trainer.max_members = max_members
+        db.session.flush()
+        return trainer
 
 
 @login_manager.user_loader

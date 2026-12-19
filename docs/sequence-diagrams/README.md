@@ -8,9 +8,9 @@ Mô tả chi tiết tương tác theo thời gian giữa Tác nhân (`Actor`), G
 
 | # | Use Case | Actor | Mô tả |
 |---|----------|-------|-------|
-| 1 | [UC-03: Đăng ký gói tập trực tuyến](#1-uc-03-đăng-ký-gói-tập-trực-tuyến) | Khách hàng, Payment Service, Email Service | Thanh toán trực tuyến → kích hoạt Hội viên, tạo Subscription, xuất hóa đơn và gửi email xác nhận |
-| 1.1 | [UC-08: Tự động phân công huấn luyện viên](#11-uc-08-tự-động-phân-công-huấn-luyện-viên) | Hệ thống | Sơ đồ tham chiếu được gọi từ UC-03 để chọn HLV ít hội viên nhất |
-| 2 | [UC-10: Thiết lập kế hoạch tập luyện](#2-uc-10-thiết-lập-kế-hoạch-tập-luyện) | Huấn luyện viên | Kiểm tra hạn gói, tải danh mục bài tập/giới hạn ngày và lưu kế hoạch tập |
+| 1 | [UC-03: Đăng ký gói tập trực tuyến](#1-uc-03-đăng-ký-gói-tập-trực-tuyến) | Khách hàng, Payment Service, Message Queue, Email Service | Thanh toán trực tuyến → kích hoạt Hội viên, tạo Subscription, xuất hóa đơn, xếp hàng phân công HLV và gửi email xác nhận |
+| 1.1 | [UC-08: Tự động phân công huấn luyện viên](#11-uc-08-tự-động-phân-công-huấn-luyện-viên) | Hệ thống | Worker tiêu thụ job `trainer.assign` để chọn HLV ít hội viên nhất |
+| 2 | [UC-10: Thiết lập kế hoạch tập luyện](#2-uc-10-thiết-lập-kế-hoạch-tập-luyện) | Huấn luyện viên | Kiểm tra quyền theo gói tập, tải danh mục bài tập/giới hạn ngày và lưu kế hoạch tập |
 | 3 | [UC-13: Quản lí danh mục bài tập](#3-uc-13-quản-lí-danh-mục-bài-tập) | Quản trị viên | Thêm, sửa, xóa hẳn hoặc chuyển *Ngừng áp dụng* (`BR-09`) |
 | 4 | [UC-15.2: Thống kê doanh thu theo tháng](#4-uc-152-thống-kê-doanh-thu-theo-tháng) | Quản trị viên | Tổng hợp doanh thu 12 tháng từ hóa đơn đã thanh toán và vẽ biểu đồ Chart.js |
 
@@ -24,132 +24,236 @@ Mô tả chi tiết tương tác theo thời gian giữa Tác nhân (`Actor`), G
 
 ## 1. UC-03: Đăng ký gói tập trực tuyến
 
-Khách hàng chọn gói tập và thanh toán qua **Payment Service**. Khi giao dịch thành công, hệ thống kích hoạt tư cách Hội viên, tạo Subscription, tự động phân công HLV (`UC-08`), xuất hóa đơn và gửi email xác nhận (`BR-02`, `BR-03`, `BR-04`, `BR-05`).
+Khách hàng chọn gói tập và thanh toán qua **Payment Service**. Khi giao dịch thành công, trong cùng một transaction hệ thống kích hoạt tư cách Hội viên, tạo Subscription ở trạng thái `PENDING_ASSIGNMENT`, xuất hóa đơn `PAID`, ghi nhận Notification và đẩy job `trainer.assign` vào **Message Queue** để tự động phân công HLV (`UC-08`). Email xác nhận được gửi nền, lỗi gửi mail không hủy gói tập (`BR-02`, `BR-03`, `BR-04`, `BR-05`).
 
 > Hình vẽ Astah: [UC-03 – Đăng ký gói tập trực tuyến](images/uc03-dang-ky-goi-tap-truc-tuyen.png)
 
 ```mermaid
 sequenceDiagram
-    actor Customer as :Khách hàng
-    participant View as :PackageView
-    participant Controller as :PackageController
-    participant Package as :Package
-    participant PayGW as Payment Service<br/>(External System)
-    participant User as :User
-    participant Subscription as :Subscription
-    participant Invoice as :Invoice
-    participant EmailSys as Email Service<br/>(External System)
+  actor Customer as Khách hàng
+  participant View as PackageView<br/>«boundary»
+  participant Ctrl as PackageController<br/>«control»
+  participant Pkg as Package<br/>«entity»
+  participant Payment as Payment Service<br/>«External System»
+  participant User as User<br/>«entity»
+  participant Sub as Subscription<br/>«entity»
+  participant Inv as Invoice<br/>«entity»
+  participant MQ as Message Queue<br/>«Infrastructure»
+  participant Email as Email Service<br/>«External System»
 
-    Customer->>View: 1: truy cập trang đăng ký gói tập
-    View->>Controller: 1.1: GET /packages/register
-    Controller->>Package: 1.1.1: getActivePackages()
-    Package-->>Controller: danh sách gói tập
-    Controller-->>View: danh sách gói tập
-    View-->>Customer: hiển thị danh sách gói tập
+  %% Nhịp 1: Tải danh sách gói tập
+  Customer->>View: truy cập trang đăng ký gói tập
+  activate View
+  View->>Ctrl: GET /packages/register
+  activate Ctrl
+  Ctrl->>Pkg: getActivePackages()
+  activate Pkg
+  Pkg-->>Ctrl: activePackages
+  deactivate Pkg
+  Ctrl-->>View: hiển thị danh sách gói tập
+  deactivate Ctrl
+  deactivate View
 
-    Customer->>View: 2: chọn gói & nhấn thanh toán
-    View->>Controller: 2.1: POST /packages/checkout(userId, packageId)
-    Controller->>Package: 2.1.1: getPackageById(packageId)
-    Package-->>Controller: packageInfo(gia, thoiHan)
-    Controller->>PayGW: 2.1.2: createPaymentUrl(userId, packageId, gia)
-    PayGW-->>Controller: paymentUrl: String
-    Controller-->>View: redirect(paymentUrl)
+  %% Nhịp 2: Chọn gói & khởi tạo thanh toán
+  Customer->>View: chọn gói & nhấn thanh toán
+  activate View
+  View->>Ctrl: POST /packages/checkout(packageId)
+  activate Ctrl
+  Note right of Ctrl: Lấy userId từ session (không tin client)<br/>& kiểm tra CSRF token
+  Ctrl->>Pkg: getById(packageId)
+  activate Pkg
+  Pkg-->>Ctrl: package
+  deactivate Pkg
+  Ctrl->>Payment: createPaymentUrl(userId, packageId, package.price)
+  activate Payment
+  Payment-->>Ctrl: paymentUrl
+  deactivate Payment
+  Ctrl-->>View: redirect(paymentUrl)
+  deactivate Ctrl
+  deactivate View
 
-    Customer->>PayGW: 3: thực hiện thanh toán trực tuyến
-    PayGW->>Controller: 3.1: callback(status, userId, packageId, amount)
+  %% Nhịp 3: Thanh toán & Callback
+  Customer->>Payment: thực hiện thanh toán trực tuyến
+  activate Payment
+  Payment->>Ctrl: callback(status, userId, packageId, amount, transactionRef)
+  deactivate Payment
+  activate Ctrl
 
-    alt status == "SUCCESS"
-        Controller->>User: 3.1.1: activateMemberRole(userId)
-        Controller->>Subscription: 3.1.2: createSubscription(userId, packageId, startDate, endDate)
-        Subscription-->>Controller: subscriptionInfo
+  Note right of Ctrl: Xác thực chữ ký callback và chống trùng<br/>bằng Invoice.existsByTransactionRef(transactionRef)
 
-        Note over Controller, Subscription: ref: Tự động phân công huấn luyện viên (UC-08)
+  alt status == "SUCCESS"
+    Note over Ctrl,Inv: Trong cùng 1 db_transaction() — kích hoạt User,<br/>tạo Subscription (PENDING_ASSIGNMENT), tạo Invoice (PAID),<br/>ghi Notification (EMAIL, PENDING) và chèn job vào job_queue
 
-        Controller->>Invoice: 3.1.3: createInvoice(userId, subscriptionId, amount)
-        Invoice-->>Controller: invoiceInfo
-        Controller->>EmailSys: 3.1.4: sendConfirmationEmail(userEmail, invoiceInfo, subscriptionInfo)
-        Controller-->>View: 3.1.5: hiển thị thông tin thành công()
-    else status == "FAILED"
-        Controller-->>View: 3.1.6: thanh toán thất bại hoặc đã bị hủy()
+    Ctrl->>User: activateMemberRole(userId)
+    activate User
+    User-->>Ctrl: user
+    deactivate User
+
+    Ctrl->>Sub: createSubscription(userId, packageId, ...)
+    activate Sub
+    Sub-->>Ctrl: sub
+    deactivate Sub
+
+    Ctrl->>Inv: createInvoice(userId, sub.id, amount, ...)
+    activate Inv
+    Inv-->>Ctrl: invoice
+    deactivate Inv
+
+    %% Worker tiêu thụ bất đồng bộ sau khi transaction commit
+    Ctrl-)MQ: publish("trainer.assign", sub.id)
+    activate MQ
+    rect rgb(235, 243, 255)
+      Note over MQ: ref — Tự động phân công<br/>huấn luyện viên (xem UC-08)
     end
+    deactivate MQ
+
+    Ctrl-)Email: sendEmail(user.email, title, content)
+    activate Email
+    deactivate Email
+    Note right of Email: Chạy nền cập nhật Notification.updateStatus()<br/>thành SENT/FAILED — lỗi gửi mail không hủy gói (E2/E3)
+
+    Ctrl->>View: renderSuccess(invoice, sub)
+    activate View
+    deactivate View
+  else status == "FAILED" / "CANCELLED"
+    Ctrl->>View: renderError("Thanh toán thất bại hoặc đã bị hủy")
+    activate View
+    deactivate View
+  end
+  deactivate Ctrl
 ```
 
 ### 1.1. UC-08: Tự động phân công huấn luyện viên
 
-Sơ đồ tham chiếu được gọi từ bước `3.1.2` của UC-03. Hệ thống chọn HLV đang phụ trách ít hội viên hoạt động nhất (`BR-05`).
+Sơ đồ tham chiếu được gọi bất đồng bộ từ UC-03 qua job `trainer.assign`. Worker chọn HLV đang phụ trách ít hội viên hoạt động nhất (`BR-05`); nếu hết HLV khả dụng thì giữ nguyên `PENDING_ASSIGNMENT` để Admin gán thủ công tại `UC-09`.
 
 > Hình vẽ Astah: [UC-08 – Tự động phân công huấn luyện viên](images/uc08-tu-dong-phan-cong-huan-luyen-vien.png)
 
 ```mermaid
 sequenceDiagram
-    participant Controller as :PackageController
-    participant Worker as :TrainerAssignmentWorker
-    participant Subscription as :Subscription
-    participant Trainer as :Trainer
+  participant MQ as Message Queue<br/>«Infrastructure»
+  participant Worker as TrainerAssignmentWorker<br/>«control»
+  participant Sub as Subscription<br/>«entity»
+  participant Trainer as Trainer<br/>«entity»
 
-    Controller->>Worker: 1: assignTrainerAsync(subscriptionId)
-    Worker->>Subscription: 1.1: getSubscriptionDetails(subscriptionId)
-    Subscription-->>Worker: subscriptionDetails
-    Worker->>Trainer: 1.2: findOptimalTrainer(subscriptionDetails)
-    Trainer-->>Worker: trainerInfo
+  MQ-)Worker: deliver("trainer.assign", subId)
+  activate Worker
 
-    opt trainerInfo != null
-        Worker->>Trainer: 1.3: assignTrainer(subscriptionId, trainerId)
+  Worker->>Sub: getById(subId)
+  activate Sub
+  Sub-->>Worker: sub
+  deactivate Sub
+
+  opt sub != null && sub.status == "PENDING_ASSIGNMENT"
+    Worker->>Trainer: getAllWithActiveCounts()
+    activate Trainer
+    Trainer-->>Worker: trainerCounts
+    deactivate Trainer
+
+    Worker->>Worker: findOptimalTrainer(trainerCounts)
+    Note right of Worker: BR-05 — lọc HLV ACTIVE, còn slot (chưa đạt maxMembers),<br/>chọn người ít hội viên nhất (khóa FOR UPDATE)
+
+    alt trainer != null
+      Worker->>Sub: assignTrainerAndActivate(subId, trainer.userId)
+      activate Sub
+      Sub-->>Worker: updated
+      deactivate Sub
+    else hết HLV khả dụng (B7.1 / B9.1)
+      Note over Worker,Sub: Giữ nguyên PENDING_ASSIGNMENT, đóng job<br/>(không retry vô hạn) để Admin gán thủ công tại UC-09
     end
+  end
+
+  Worker-)MQ: ack()
+  deactivate Worker
 ```
 
 ---
 
 ## 2. UC-10: Thiết lập kế hoạch tập luyện
 
-Huấn luyện viên lập hoặc cập nhật kế hoạch tập luyện cho hội viên được phân công và còn hạn gói tập. Hệ thống kiểm tra dữ liệu, giới hạn số ngày tập/tuần, lưu kế hoạch mới và chuyển kế hoạch cũ sang lịch sử (`BR-06`, `BR-07`, `BR-08`).
+Huấn luyện viên lập hoặc cập nhật kế hoạch tập luyện cho hội viên được phân công và còn hạn gói tập. Hệ thống kiểm tra quyền theo gói tập, giới hạn số ngày tập/tuần, lưu kế hoạch mới và chuyển kế hoạch cũ sang lịch sử (`BR-06`, `BR-07`, `BR-08`).
 
 > Hình vẽ Astah: [UC-10 – Thiết lập kế hoạch tập luyện](images/uc10-thiet-lap-ke-hoach-tap-luyen.png)
 
 ```mermaid
 sequenceDiagram
-    actor PT as :Huấn luyện viên
-    participant View as :WorkoutPlanView
-    participant Controller as :WorkoutPlanController
-    participant Subscription as :Subscription
-    participant Exercise as :Exercise
-    participant Setting as :Setting
-    participant WorkoutPlan as :WorkoutPlan
-    participant WorkoutDetail as :WorkoutDetail
+  actor PT as Huấn luyện viên
+  participant View as WorkoutPlanView<br/>«boundary»
+  participant Ctrl as WorkoutPlanController<br/>«control»
+  participant Sub as Subscription<br/>«entity»
+  participant Ex as Exercise<br/>«entity»
+  participant Setting as Setting<br/>«entity»
+  participant Plan as WorkoutPlan<br/>«entity»
+  participant Detail as WorkoutDetail<br/>«entity»
 
-    PT->>View: 1: chọn hội viên cần lập kế hoạch tập()
-    View->>Controller: 1.1: GET /workout-plans/create(memberId)
-    Controller->>Subscription: 2: checkActiveSubscription(memberId)
-    Subscription-->>Controller: isActive: Boolean
+  %% Nhịp 1: Chọn hội viên & tải biểu mẫu
+  PT->>View: chọn hội viên cần lập kế hoạch tập
+  activate View
+  View->>Ctrl: GET /workout-plans/create(memberId)
+  activate Ctrl
 
-    alt isActive == true
-        Controller->>Exercise: 3: getActiveExercises()
-        Exercise-->>Controller: danh sách bài tập
-        Controller->>Setting: 4: getMaxWorkoutDays()
-        Setting-->>Controller: maxDays: int
-        Controller-->>View: 1.1.1: hiển thị form lập kế hoạch
+  Ctrl->>Sub: isMemberAssignedToTrainer(memberId, currentUser.id)
+  activate Sub
+  Sub-->>Ctrl: isAllowed
+  deactivate Sub
+  Note right of Sub: BR-06 — kiểm tra hội viên còn hạn gói<br/>(ACTIVE hoặc PENDING_ASSIGNMENT) và<br/>thuộc phụ trách của HLV đang đăng nhập
 
-        loop còn bài tập thêm
-            PT->>View: 5: chọn bài tập, nhập số hiệp, số lần, ngày tập
-        end
+  alt isAllowed == true
+    Ctrl->>Ex: getActive()
+    activate Ex
+    Ex-->>Ctrl: activeExercises
+    deactivate Ex
 
-        PT->>View: 6: nhấn Lưu kế hoạch tập luyện
-        View->>Controller: 6.1: POST /workout-plans/save(memberId, items)
-        Controller->>Controller: 6.1.1: validatePlanData(items, maxDays)
+    Ctrl->>Setting: getMaxWorkoutDays()
+    activate Setting
+    Setting-->>Ctrl: maxDays
+    deactivate Setting
 
-        alt Dữ liệu hợp lệ và số ngày duy nhất không vượt maxDays
-            Controller->>WorkoutPlan: 7: archiveCurrentPlan(memberId)
-            WorkoutPlan-->>Controller: archived
-            Controller->>WorkoutPlan: 8: createWorkoutPlan(memberId, trainerId)
-            WorkoutPlan-->>Controller: planId
-            Controller->>WorkoutDetail: 9: saveWorkoutDetails(planId, items)
-            Controller-->>View: 6.1.2: Thiết lập kế hoạch tập luyện thành công
-        else vượt quá số ngày tối đa hoặc dữ liệu không hợp lệ
-            Controller-->>View: 6.1.3: Hiển thị lỗi
-        end
-    else isActive == false
-        Controller-->>View: 1.1.2: Gói tập của hội viên đã hết hạn
-    end
+    Ctrl-->>View: renderPlanForm(activeExercises, maxDays)
+  else isAllowed == false
+    Ctrl-->>View: renderError("Không có quyền hoặc gói tập đã hết hạn")
+  end
+  deactivate Ctrl
+  deactivate View
+
+  %% Nhịp 2: Nhập bài tập & lưu kế hoạch
+  loop còn bài tập cần thêm
+    PT->>View: thêm bài tập, số hiệp, số lần, ngày tập
+    activate View
+    deactivate View
+  end
+
+  PT->>View: nhấn Lưu kế hoạch tập luyện
+  activate View
+  View->>Ctrl: POST /workout-plans/save(memberId, items)
+  activate Ctrl
+
+  Note right of Ctrl: Kiểm tra lại quyền BR-06 và lấy lại<br/>Setting.getMaxWorkoutDays() trên server<br/>trước khi validate (không tin dữ liệu client)
+  Ctrl->>Ctrl: validatePlanItems(items, maxDays)
+
+  alt dữ liệu hợp lệ (BR-07, BR-08)
+    Note over Ctrl,Detail: Thực thi trong cùng 1 transaction
+    Ctrl->>Plan: archiveCurrentPlan(memberId)
+    activate Plan
+    Plan-->>Ctrl: archivedCount
+    deactivate Plan
+
+    Ctrl->>Plan: createPlan(memberId, currentUser.id)
+    activate Plan
+    Plan-->>Ctrl: plan
+    deactivate Plan
+
+    Ctrl->>Detail: bulkCreate(plan.id, items)
+    activate Detail
+    Detail-->>Ctrl: details
+    deactivate Detail
+
+    Ctrl-->>View: renderSuccess("Lưu kế hoạch tập luyện thành công")
+  else vượt số ngày tối đa hoặc dữ liệu lỗi
+    Ctrl-->>View: renderValidationError(errors, items)
+  end
+  deactivate Ctrl
+  deactivate View
 ```
 
 ---
@@ -248,16 +352,3 @@ sequenceDiagram
         end
     end
 ```
-
----
-
-## Ký hiệu
-
-| Ký hiệu | Ý nghĩa |
-|---|---|
-| `─>>` | Gọi đồng bộ (request / call) |
-| `-->>` | Phản hồi (response / return) |
-| `alt/else` | Nhánh điều kiện / ngoại lệ |
-| `opt` | Khối tùy chọn |
-| `loop` | Khối lặp |
-| `Note` | Chú thích điều kiện tiên quyết, Business Rule hoặc sơ đồ tham chiếu |
