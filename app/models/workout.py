@@ -2,19 +2,31 @@ from __future__ import annotations
 
 from datetime import date
 
-from sqlalchemy import Boolean, Date, ForeignKey, String, Text
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy import (
+    Boolean,
+    Column,
+    Date,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    func,
+    select,
+    update,
+)
+from sqlalchemy.orm import relationship
 
+from app.extensions import db
 from app.models.base import BaseModel
 
 
 class WorkoutPlan(BaseModel):
     __tablename__ = 'workout_plans'
 
-    member_id: Mapped[int] = mapped_column(ForeignKey('users.id'), nullable=False)
-    trainer_id: Mapped[int] = mapped_column(ForeignKey('trainers.id'), nullable=False)
-    created_date: Mapped[date] = mapped_column(Date, nullable=False, default=date.today)
-    status: Mapped[str] = mapped_column(String(20), nullable=False, default='ACTIVE')
+    member_id = Column(ForeignKey('users.id'), nullable=False)
+    trainer_id = Column(ForeignKey('trainers.user_id'), nullable=False)
+    created_date = Column(Date, nullable=False, default=date.today)
+    status = Column(String(20), nullable=False, default='ACTIVE')
 
     member = relationship('User', foreign_keys=[member_id])
     trainer = relationship('Trainer', foreign_keys=[trainer_id])
@@ -23,83 +35,185 @@ class WorkoutPlan(BaseModel):
     )
 
     @classmethod
-    def get_active_plan_by_member(cls, member_id: int) -> 'WorkoutPlan':
-        raise NotImplementedError('WorkoutPlan.get_active_plan_by_member is not implemented yet')
+    def get_active_by_member(cls, member_id: int) -> WorkoutPlan | None:
+        stmt = (
+            select(cls)
+            .where(cls.member_id == member_id, cls.status == 'ACTIVE')
+            .order_by(cls.created_date.desc(), cls.id.desc())
+            .limit(1)
+        )
+        return db.session.scalars(stmt).first()
 
     @classmethod
-    def archive_current_plan(cls, member_id: int) -> bool:
-        raise NotImplementedError('WorkoutPlan.archive_current_plan is not implemented yet')
+    def get_history_by_member(cls, member_id: int) -> list[WorkoutPlan]:
+        stmt = (
+            select(cls)
+            .where(cls.member_id == member_id, cls.status == 'ARCHIVED')
+            .order_by(cls.created_date.desc(), cls.id.desc())
+        )
+        return list(db.session.scalars(stmt).all())
 
     @classmethod
-    def create_workout_plan(cls, member_id: int, trainer_id: int) -> int:
-        raise NotImplementedError('WorkoutPlan.create_workout_plan is not implemented yet')
+    def archive_current_plan(cls, member_id: int) -> int:
+        stmt = (
+            update(cls)
+            .where(cls.member_id == member_id, cls.status == 'ACTIVE')
+            .values(status='ARCHIVED')
+        )
+        result = db.session.execute(stmt)
+        return int(result.rowcount or 0)
+
+    @classmethod
+    def create_plan(cls, member_id: int, trainer_id: int) -> WorkoutPlan:
+        plan = cls(
+            member_id=member_id,
+            trainer_id=trainer_id,
+            created_date=date.today(),
+            status='ACTIVE',
+        )
+        db.session.add(plan)
+        db.session.flush()
+        return plan
 
 
 class WorkoutDetail(BaseModel):
     __tablename__ = 'workout_details'
 
-    plan_id: Mapped[int] = mapped_column(ForeignKey('workout_plans.id'), nullable=False)
-    exercise_id: Mapped[int] = mapped_column(ForeignKey('exercises.id'), nullable=False)
-    sets: Mapped[int | None] = mapped_column()
-    reps: Mapped[int | None] = mapped_column()
-    day_of_week: Mapped[str | None] = mapped_column(String(20))
+    plan_id = Column(ForeignKey('workout_plans.id'), nullable=False)
+    exercise_id = Column(ForeignKey('exercises.id'), nullable=False)
+    sets = Column(Integer)
+    reps = Column(Integer)
+    day_of_week = Column(String(20))
 
     plan = relationship('WorkoutPlan', back_populates='details')
     exercise = relationship('Exercise', back_populates='workout_details')
 
     @classmethod
-    def get_details_by_plan_id(cls, plan_id: int) -> list['WorkoutDetail']:
-        raise NotImplementedError('WorkoutDetail.get_details_by_plan_id is not implemented yet')
+    def get_by_plan_id(cls, plan_id: int) -> list[WorkoutDetail]:
+        stmt = select(cls).where(cls.plan_id == plan_id).order_by(cls.id)
+        return list(db.session.scalars(stmt).all())
 
     @classmethod
-    def save_workout_details(
-        cls, plan_id: int, items: list['WorkoutDetail']
-    ) -> bool:
-        raise NotImplementedError('WorkoutDetail.save_workout_details is not implemented yet')
+    def bulk_create(
+        cls, plan_id: int, items: list[dict]
+    ) -> list[WorkoutDetail]:
+        details = [
+            cls(
+                plan_id=plan_id,
+                exercise_id=item['exercise_id'],
+                sets=item.get('sets'),
+                reps=item.get('reps'),
+                day_of_week=item.get('day_of_week'),
+            )
+            for item in items
+        ]
+        if details:
+            db.session.add_all(details)
+            db.session.flush()
+        return details
 
     @classmethod
-    def count_usage_by_exercise_id(cls, exercise_id: int) -> int:
-        raise NotImplementedError('WorkoutDetail.count_usage_by_exercise_id is not implemented yet')
+    def is_used_in_plans(cls, exercise_id: int) -> bool:
+        stmt = (
+            select(cls.id)
+            .where(cls.exercise_id == exercise_id)
+            .limit(1)
+        )
+        return db.session.execute(stmt).first() is not None
 
 
 class Exercise(BaseModel):
     __tablename__ = 'exercises'
 
-    name: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
-    muscle_group: Mapped[str | None] = mapped_column(String(100))
-    description: Mapped[str | None] = mapped_column(Text)
-    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    name = Column(String(100), unique=True, nullable=False)
+    muscle_group = Column(String(100))
+    description = Column(Text)
+    is_active = Column(Boolean, nullable=False, default=True)
 
     workout_details = relationship('WorkoutDetail', back_populates='exercise')
 
     @classmethod
-    def get_active_exercises(cls) -> list['Exercise']:
-        raise NotImplementedError('Exercise.get_active_exercises is not implemented yet')
+    def get_active(cls) -> list[Exercise]:
+        stmt = (
+            select(cls)
+            .where(cls.is_active.is_(True))
+            .order_by(cls.name, cls.id)
+        )
+        return list(db.session.scalars(stmt).all())
 
     @classmethod
-    def get_all_exercises(cls) -> list['Exercise']:
-        raise NotImplementedError('Exercise.get_all_exercises is not implemented yet')
+    def get_all(cls) -> list[Exercise]:
+        stmt = select(cls).order_by(cls.name, cls.id)
+        return list(db.session.scalars(stmt).all())
 
     @classmethod
-    def create_exercise(
-        cls, name: str, muscle_group: str, description: str
-    ) -> 'Exercise':
-        raise NotImplementedError('Exercise.create_exercise is not implemented yet')
+    def get_by_id(cls, exercise_id: int) -> Exercise | None:
+        return db.session.get(cls, exercise_id)
 
     @classmethod
-    def update_exercise(
+    def exists_by_name(
+        cls, name: str, exclude_id: int | None = None
+    ) -> bool:
+        normalized_name = name.strip()
+        if not normalized_name:
+            return False
+        stmt = select(cls.id).where(
+            func.lower(cls.name) == normalized_name.lower()
+        )
+        if exclude_id is not None:
+            stmt = stmt.where(cls.id != exclude_id)
+        stmt = stmt.limit(1)
+        return db.session.execute(stmt).first() is not None
+
+    @classmethod
+    def create(
+        cls, name: str, muscle_group: str | None, description: str | None
+    ) -> Exercise:
+        exercise = cls(
+            name=name.strip(),
+            muscle_group=muscle_group,
+            description=description,
+            is_active=True,
+        )
+        db.session.add(exercise)
+        db.session.flush()
+        return exercise
+
+    @classmethod
+    def update(
         cls,
         exercise_id: int,
         name: str,
-        muscle_group: str,
-        description: str,
-    ) -> bool:
-        raise NotImplementedError('Exercise.update_exercise is not implemented yet')
+        muscle_group: str | None,
+        description: str | None,
+        is_active: bool,
+    ) -> Exercise | None:
+        exercise = cls.get_by_id(exercise_id)
+        if exercise is None:
+            return None
+        exercise.name = name.strip()
+        exercise.muscle_group = muscle_group
+        exercise.description = description
+        exercise.is_active = is_active
+        db.session.flush()
+        return exercise
 
     @classmethod
-    def deactivate_exercise(cls, exercise_id: int) -> bool:
-        raise NotImplementedError('Exercise.deactivate_exercise is not implemented yet')
+    def deactivate(cls, exercise_id: int) -> Exercise | None:
+        exercise = cls.get_by_id(exercise_id)
+        if exercise is None:
+            return None
+        exercise.is_active = False
+        db.session.flush()
+        return exercise
 
     @classmethod
-    def delete_exercise(cls, exercise_id: int) -> bool:
-        raise NotImplementedError('Exercise.delete_exercise is not implemented yet')
+    def delete(cls, exercise_id: int) -> bool:
+        exercise = cls.get_by_id(exercise_id)
+        if exercise is None:
+            return False
+        if WorkoutDetail.is_used_in_plans(exercise_id):
+            return False
+        db.session.delete(exercise)
+        db.session.flush()
+        return True
