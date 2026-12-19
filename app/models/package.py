@@ -253,6 +253,21 @@ class Subscription(BaseModel):
         return subscription
 
     @classmethod
+    def get_active_by_trainer(cls, trainer_id: int) -> list[Subscription]:
+        """Lấy các gói tập còn hạn đang được phân công cho một HLV."""
+        stmt = (
+            select(cls)
+            .where(
+                cls.trainer_id == trainer_id,
+                cls.status.in_(ACTIVE_SUBSCRIPTION_STATUSES),
+                cls.end_date.is_not(None),
+                cls.end_date >= date.today(),
+            )
+            .order_by(cls.end_date.desc(), cls.id.desc())
+        )
+        return list(db.session.scalars(stmt).all())
+
+    @classmethod
     def get_pending_assignment_list(cls) -> list[Subscription]:
         stmt = (
             select(cls)

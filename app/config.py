@@ -32,6 +32,14 @@ class Config:
     SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = os.environ.get("FLASK_ENV") == "production"
 
+    # Không dùng chung secret mặc định nếu đã cấu hình riêng cho cổng thanh toán.
+    PAYMENT_SECRET_KEY = (
+        os.environ.get("PAYMENT_SECRET_KEY", "").strip() or SECRET_KEY
+    )
+
+    MAIL_BACKEND = (
+        os.environ.get("MAIL_BACKEND", "").strip().lower() or "console"
+    )
     MAIL_SERVER = os.environ.get("MAIL_SERVER", "smtp.gmail.com")
     MAIL_PORT = int(os.environ.get("MAIL_PORT", "587"))
     MAIL_USE_TLS = os.environ.get("MAIL_USE_TLS", "true").lower() == "true"

@@ -6,6 +6,8 @@ from flask_session import Session
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
 
+from app.utils import relative_request_url
+
 db = SQLAlchemy()
 migrate = Migrate()
 login_manager = LoginManager()
@@ -25,4 +27,4 @@ def handle_unauthorized():
     if request.path.startswith('/api/'):
         return jsonify({'error': 'Chưa đăng nhập hoặc phiên đã hết hạn.'}), 401
     flash('Vui lòng đăng nhập để tiếp tục.', 'warning')
-    return redirect(url_for('auth.login', next=request.url))
+    return redirect(url_for('auth.login', next=relative_request_url(request)))
