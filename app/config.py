@@ -5,43 +5,42 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
+def _require_env(name: str) -> str:
+    value = os.environ.get(name)
+    if value is None or not value.strip():
+        raise RuntimeError(
+            f"Thiếu biến môi trường bắt buộc: {name}. "
+            "Hãy tạo file .env từ .env.example và cấu hình đầy đủ."
+        )
+    return value.strip()
+
+
 class Config:
     """Base configuration loaded from environment variables."""
 
-    # Flask
-    SECRET_KEY = os.environ.get('SECRET_KEY', 'dev-secret-key')
-
-    # SQLAlchemy – PyMySQL driver
-    SQLALCHEMY_DATABASE_URI = (
-        'mysql+pymysql://{user}:{password}@{host}:{port}/{database}?charset=utf8mb4'.format(
-            user=os.environ.get('MYSQL_USER', 'gym_user'),
-            password=os.environ.get('MYSQL_PASSWORD', 'gym_password'),
-            host=os.environ.get('MYSQL_HOST', 'localhost'),
-            port=os.environ.get('MYSQL_PORT', '3306'),
-            database=os.environ.get('MYSQL_DATABASE', 'gym_management'),
-        )
-    )
+    SECRET_KEY = _require_env("SECRET_KEY")
+    SQLALCHEMY_DATABASE_URI = _require_env("DATABASE_URL")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
-    SESSION_TYPE = 'redis'
+    SESSION_TYPE = "redis"
     SESSION_PERMANENT = True
     SESSION_USE_SIGNER = True
-    SESSION_KEY_PREFIX = 'gym_session:'
-    SESSION_REDIS = None  
+    SESSION_KEY_PREFIX = "gym_session:"
+    SESSION_REDIS = None
 
     SESSION_COOKIE_HTTPONLY = True
-    SESSION_COOKIE_SAMESITE = 'Lax'
-    SESSION_COOKIE_SECURE = os.environ.get('FLASK_ENV') == 'production'
+    SESSION_COOKIE_SAMESITE = "Lax"
+    SESSION_COOKIE_SECURE = os.environ.get("FLASK_ENV") == "production"
 
-    MAIL_SERVER = os.environ.get('MAIL_SERVER', 'smtp.gmail.com')
-    MAIL_PORT = int(os.environ.get('MAIL_PORT', '587'))
-    MAIL_USE_TLS = os.environ.get('MAIL_USE_TLS', 'true').lower() == 'true'
-    MAIL_USERNAME = os.environ.get('MAIL_USERNAME')
-    MAIL_PASSWORD = os.environ.get('MAIL_PASSWORD')
-    MAIL_DEFAULT_SENDER = os.environ.get('MAIL_DEFAULT_SENDER')
+    MAIL_SERVER = os.environ.get("MAIL_SERVER", "smtp.gmail.com")
+    MAIL_PORT = int(os.environ.get("MAIL_PORT", "587"))
+    MAIL_USE_TLS = os.environ.get("MAIL_USE_TLS", "true").lower() == "true"
+    MAIL_USERNAME = os.environ.get("MAIL_USERNAME")
+    MAIL_PASSWORD = os.environ.get("MAIL_PASSWORD")
+    MAIL_DEFAULT_SENDER = os.environ.get("MAIL_DEFAULT_SENDER")
 
-    REDIS_HOST = os.environ.get('REDIS_HOST', 'localhost')
-    REDIS_PORT = int(os.environ.get('REDIS_PORT', '6379'))
+    REDIS_HOST = os.environ.get("REDIS_HOST", "localhost")
+    REDIS_PORT = int(os.environ.get("REDIS_PORT", "6379"))
 
 
 class DevelopmentConfig(Config):
@@ -54,13 +53,15 @@ class ProductionConfig(Config):
 
 class TestingConfig(Config):
     TESTING = True
-    SQLALCHEMY_DATABASE_URI = 'sqlite:///:memory:'
-    SESSION_TYPE = 'filesystem'
+    SQLALCHEMY_DATABASE_URI = (
+        os.environ.get("TEST_DATABASE_URL") or _require_env("DATABASE_URL")
+    )
+    SESSION_TYPE = "filesystem"
     WTF_CSRF_ENABLED = False
 
 
 config_by_name = {
-    'development': DevelopmentConfig,
-    'production': ProductionConfig,
-    'testing': TestingConfig,
+    "development": DevelopmentConfig,
+    "production": ProductionConfig,
+    "testing": TestingConfig,
 }

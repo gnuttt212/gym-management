@@ -4,12 +4,14 @@ from datetime import date
 
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     Column,
     Date,
     ForeignKey,
     Integer,
     String,
     Text,
+    UniqueConstraint,
     func,
     select,
     update,
@@ -59,6 +61,7 @@ class WorkoutPlan(BaseModel):
             update(cls)
             .where(cls.member_id == member_id, cls.status == 'ACTIVE')
             .values(status='ARCHIVED')
+            .execution_options(synchronize_session='fetch')
         )
         result = db.session.execute(stmt)
         return int(result.rowcount or 0)
@@ -78,12 +81,28 @@ class WorkoutPlan(BaseModel):
 
 class WorkoutDetail(BaseModel):
     __tablename__ = 'workout_details'
+    __table_args__ = (
+        UniqueConstraint(
+            'plan_id',
+            'exercise_id',
+            'day_of_week',
+            name='uq_workout_detail_plan_ex_day',
+        ),
+        CheckConstraint(
+            'sets > 0 AND reps > 0',
+            name='ck_workout_details_sets_reps_positive',
+        ),
+        CheckConstraint(
+            "day_of_week IN ('MON','TUE','WED','THU','FRI','SAT','SUN')",
+            name='ck_workout_details_day_of_week',
+        ),
+    )
 
     plan_id = Column(ForeignKey('workout_plans.id'), nullable=False)
     exercise_id = Column(ForeignKey('exercises.id'), nullable=False)
-    sets = Column(Integer)
-    reps = Column(Integer)
-    day_of_week = Column(String(20))
+    sets = Column(Integer, nullable=False)
+    reps = Column(Integer, nullable=False)
+    day_of_week = Column(String(20), nullable=False)
 
     plan = relationship('WorkoutPlan', back_populates='details')
     exercise = relationship('Exercise', back_populates='workout_details')
@@ -101,9 +120,9 @@ class WorkoutDetail(BaseModel):
             cls(
                 plan_id=plan_id,
                 exercise_id=item['exercise_id'],
-                sets=item.get('sets'),
-                reps=item.get('reps'),
-                day_of_week=item.get('day_of_week'),
+                sets=item['sets'],
+                reps=item['reps'],
+                day_of_week=item['day_of_week'],
             )
             for item in items
         ]
@@ -115,7 +134,8 @@ class WorkoutDetail(BaseModel):
     @classmethod
     def is_used_in_plans(cls, exercise_id: int) -> bool:
         stmt = (
-            select(cls.id)
+            select(1)
+            .select_from(cls)
             .where(cls.exercise_id == exercise_id)
             .limit(1)
         )

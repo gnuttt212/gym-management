@@ -4,7 +4,17 @@ from datetime import date
 from enum import Enum as RoleEnum
 
 from flask_login import UserMixin
-from sqlalchemy import Column, DateTime, Enum, ForeignKey, Integer, String, func, select
+from sqlalchemy import (
+    CheckConstraint,
+    Column,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Integer,
+    String,
+    func,
+    select,
+)
 from sqlalchemy.orm import relationship
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -49,7 +59,7 @@ class User(UserMixin, BaseModel):
 
     @property
     def is_active(self) -> bool:  # pyright: ignore[reportIncompatibleMethodOverride]
-        return self.status != "LOCKED"
+        return self.status == "ACTIVE"
 
     @classmethod
     def get_by_id(cls, user_id: int) -> User | None:
@@ -92,8 +102,6 @@ class User(UserMixin, BaseModel):
         user = cls.get_by_email(email)
         if user is None or not check_password_hash(user.password_hash, password):
             return None
-        if user.status == "LOCKED":
-            return None
         return user
 
     @classmethod
@@ -101,6 +109,8 @@ class User(UserMixin, BaseModel):
         user = cls.get_by_id(user_id)
         if user is None:
             return None
+        if user.status == "LOCKED":
+            raise ValueError("Tài khoản đang bị khóa, không thể kích hoạt hội viên.")
         if user.role == UserRoleEnum.CUSTOMER:
             user.role = UserRoleEnum.MEMBER
             db.session.flush()
@@ -155,6 +165,11 @@ class User(UserMixin, BaseModel):
 
 class Trainer(db.Model):
     __tablename__ = "trainers"
+    __table_args__ = (
+        CheckConstraint(
+            "max_members > 0", name="ck_trainers_max_members_positive"
+        ),
+    )
 
     user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
     specialty = Column(String(100), nullable=True)
@@ -176,16 +191,27 @@ class Trainer(db.Model):
     ) -> list[tuple[Trainer, int]]:
         from app.models.package import ACTIVE_SUBSCRIPTION_STATUSES, Subscription
 
-        stmt = select(cls).order_by(cls.user_id)
+        stmt = (
+            select(cls)
+            .join(User, cls.user_id == User.id)
+            .where(
+                User.role == UserRoleEnum.TRAINER,
+                User.status == "ACTIVE",
+            )
+            .order_by(cls.user_id)
+        )
         if for_update:
-            stmt = stmt.with_for_update()
+            stmt = stmt.with_for_update(of=cls)
         trainers = list(db.session.scalars(stmt).all())
         if not trainers:
             return []
 
         trainer_ids = [trainer.user_id for trainer in trainers]
         counts_stmt = (
-            select(Subscription.trainer_id, func.count(Subscription.id))
+            select(
+                Subscription.trainer_id,
+                func.count(func.distinct(Subscription.user_id)),
+            )
             .where(
                 Subscription.trainer_id.in_(trainer_ids),
                 Subscription.status.in_(ACTIVE_SUBSCRIPTION_STATUSES),
@@ -194,6 +220,8 @@ class Trainer(db.Model):
             )
             .group_by(Subscription.trainer_id)
         )
+        if for_update:
+            counts_stmt = counts_stmt.with_for_update(read=True)
         counts = {
             trainer_id: int(count)
             for trainer_id, count in db.session.execute(counts_stmt).all()
@@ -229,6 +257,9 @@ class Trainer(db.Model):
 @login_manager.user_loader
 def load_user(user_id: str):
     try:
-        return db.session.get(User, int(user_id))
+        user = db.session.get(User, int(user_id))
     except (TypeError, ValueError):
         return None
+    if user is None or user.status != "ACTIVE":
+        return None
+    return user

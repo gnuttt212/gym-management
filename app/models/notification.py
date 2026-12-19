@@ -22,9 +22,9 @@ class Notification(BaseModel):
     __tablename__ = 'notifications'
 
     user_id = Column(ForeignKey('users.id'), nullable=False)
-    channel = Column(String(20))
-    type = Column(String(30))
-    title = Column(String(200))
+    channel = Column(String(20), nullable=False)
+    type = Column(String(30), nullable=False)
+    title = Column(String(200), nullable=False)
     content = Column(Text)
     meta_data = Column(JSON)
     status = Column(String(20), nullable=False, default='PENDING')
@@ -42,7 +42,7 @@ class Notification(BaseModel):
         notif_type: str,
         title: str,
         content: str,
-        meta_data: dict | None,
+        meta_data: dict | None = None,
     ) -> Notification:
         notification = cls(
             user_id=user_id,

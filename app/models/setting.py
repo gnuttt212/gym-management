@@ -6,7 +6,7 @@ from app.extensions import db
 from app.models.base import BaseModel
 
 MAX_WORKOUT_DAYS_KEY = 'MAX_WORKOUT_DAYS'
-DEFAULT_MAX_WORKOUT_DAYS = 7
+DEFAULT_MAX_WORKOUT_DAYS = 5
 
 
 class Setting(BaseModel):
