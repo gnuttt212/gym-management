@@ -6,9 +6,11 @@ from decimal import Decimal
 from sqlalchemy import (
     JSON,
     Boolean,
+    CheckConstraint,
     Column,
     Date,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
@@ -23,19 +25,35 @@ from sqlalchemy.orm import relationship
 from app.extensions import db
 from app.models.base import BaseModel
 from app.models.user import User
-from app.utils import _to_decimal
+from app.utils import to_decimal
 
-ACTIVE_SUBSCRIPTION_STATUSES = ("ACTIVE", "PENDING_ASSIGNMENT")
-PENDING_ASSIGNMENT_STATUS = "PENDING_ASSIGNMENT"
-ACTIVE_STATUS = "ACTIVE"
+PENDING_PAYMENT = "PENDING_PAYMENT"
+PENDING_ASSIGNMENT = "PENDING_ASSIGNMENT"
+ACTIVE = "ACTIVE"
+EXPIRED = "EXPIRED"
+CANCELLED = "CANCELLED"
+
+ACTIVE_SUBSCRIPTION_STATUSES = (ACTIVE, PENDING_ASSIGNMENT)
+PENDING_ASSIGNMENT_STATUS = PENDING_ASSIGNMENT
+ACTIVE_STATUS = ACTIVE
 
 
 class Package(BaseModel):
     __tablename__ = 'packages'
+    __table_args__ = (
+        CheckConstraint(
+            "duration_months > 0",
+            name="ck_packages_duration_months_positive",
+        ),
+        CheckConstraint(
+            "price >= 0",
+            name="ck_packages_price_non_negative",
+        ),
+    )
 
     name = Column(String(100), nullable=False)
     duration_months = Column(Integer, nullable=False)
-    price = Column(Numeric(12, 2), nullable=False)
+    price = Column(Numeric(12, 0), nullable=False)
     description = Column(Text)
     is_active = Column(Boolean, nullable=False, default=True)
 
@@ -70,7 +88,7 @@ class Package(BaseModel):
         package = cls(
             name=name.strip(),
             duration_months=duration_months,
-            price=_to_decimal(price),
+            price=to_decimal(price),
             description=description,
             is_active=True,
         )
@@ -93,7 +111,7 @@ class Package(BaseModel):
             return None
         package.name = name.strip()
         package.duration_months = duration_months
-        package.price = _to_decimal(price)
+        package.price = to_decimal(price)
         package.description = description
         package.is_active = is_active
         db.session.flush()
@@ -102,13 +120,27 @@ class Package(BaseModel):
 
 class Subscription(BaseModel):
     __tablename__ = 'subscriptions'
+    __table_args__ = (
+        Index(
+            "ix_subscriptions_trainer_status_end",
+            "trainer_id",
+            "status",
+            "end_date",
+        ),
+    )
+
+    PENDING_PAYMENT = PENDING_PAYMENT
+    PENDING_ASSIGNMENT = PENDING_ASSIGNMENT
+    ACTIVE = ACTIVE
+    EXPIRED = EXPIRED
+    CANCELLED = CANCELLED
 
     user_id = Column(ForeignKey('users.id'), nullable=False)
     package_id = Column(ForeignKey('packages.id'), nullable=False)
     trainer_id = Column(ForeignKey('trainers.user_id'), nullable=True)
     start_date = Column(Date)
     end_date = Column(Date)
-    status = Column(String(30), nullable=False, default='PENDING_PAYMENT')
+    status = Column(String(30), nullable=False, default=PENDING_PAYMENT)
 
     user = relationship('User', foreign_keys=[user_id])
     package = relationship('Package', back_populates='subscriptions')
@@ -194,10 +226,15 @@ class Subscription(BaseModel):
 
     @classmethod
     def assign_trainer_and_activate(
-        cls, subscription_id: int, trainer_id: int
+        cls,
+        subscription_id: int,
+        trainer_id: int,
+        only_if_pending: bool = True,
     ) -> bool:
         subscription = cls.get_by_id(subscription_id, for_update=True)
         if subscription is None:
+            return False
+        if only_if_pending and subscription.status != PENDING_ASSIGNMENT_STATUS:
             return False
         subscription.trainer_id = trainer_id
         subscription.status = ACTIVE_STATUS
@@ -208,6 +245,8 @@ class Subscription(BaseModel):
     def activate(cls, subscription_id: int) -> Subscription | None:
         subscription = cls.get_by_id(subscription_id, for_update=True)
         if subscription is None:
+            return None
+        if subscription.status not in (PENDING_PAYMENT, PENDING_ASSIGNMENT):
             return None
         subscription.status = ACTIVE_STATUS
         db.session.flush()
@@ -224,12 +263,24 @@ class Subscription(BaseModel):
 
     @classmethod
     def get_new_members_by_month(cls, year: int) -> dict[int, int]:
+        first_paid = (
+            select(
+                Invoice.user_id.label('user_id'),
+                func.min(Invoice.created_at).label('first_paid_at'),
+            )
+            .where(Invoice.payment_status == 'PAID')
+            .group_by(Invoice.user_id)
+            .subquery()
+        )
         start = datetime(year, 1, 1)
         end = datetime(year + 1, 1, 1)
-        month_expr = func.extract('month', cls.created_at)
+        month_expr = func.extract('month', first_paid.c.first_paid_at)
         stmt = (
-            select(month_expr, func.count(func.distinct(cls.user_id)))
-            .where(cls.created_at >= start, cls.created_at < end)
+            select(month_expr, func.count(first_paid.c.user_id))
+            .where(
+                first_paid.c.first_paid_at >= start,
+                first_paid.c.first_paid_at < end,
+            )
             .group_by(month_expr)
         )
         result = {month: 0 for month in range(1, 13)}
@@ -248,16 +299,29 @@ class Subscription(BaseModel):
         return int(db.session.execute(stmt).scalar_one() or 0)
 
 
+def _escape_like(value: str) -> str:
+    return (
+        value.replace('\\', '\\\\')
+        .replace('%', '\\%')
+        .replace('_', '\\_')
+    )
+
+
 class Invoice(BaseModel):
     __tablename__ = 'invoices'
+    __table_args__ = (
+        CheckConstraint(
+            "amount >= 0", name="ck_invoices_amount_non_negative"
+        ),
+    )
 
     user_id = Column(ForeignKey('users.id'), nullable=False)
     subscription_id = Column(
         ForeignKey('subscriptions.id'), nullable=False, unique=True
     )
-    amount = Column(Numeric(12, 2), nullable=False)
+    amount = Column(Numeric(12, 0), nullable=False)
     payment_method = Column(String(30))
-    payment_status = Column(String(30), nullable=False, default='PENDING')
+    payment_status = Column(String(30), nullable=False, default='PAID')
     transaction_ref = Column(String(100), nullable=True, unique=True)
     gateway_response = Column(JSON)
 
@@ -275,13 +339,20 @@ class Invoice(BaseModel):
         transaction_ref: str | None,
         gateway_response: dict | None,
     ) -> Invoice:
+        normalized_ref = (
+            transaction_ref.strip()
+            if isinstance(transaction_ref, str)
+            else transaction_ref
+        )
+        if not normalized_ref:
+            normalized_ref = None
         invoice = cls(
             user_id=user_id,
             subscription_id=subscription_id,
-            amount=_to_decimal(amount),
+            amount=to_decimal(amount),
             payment_method=payment_method,
             payment_status=payment_status,
-            transaction_ref=transaction_ref,
+            transaction_ref=normalized_ref,
             gateway_response=gateway_response,
         )
         db.session.add(invoice)
@@ -290,7 +361,7 @@ class Invoice(BaseModel):
 
     @classmethod
     def exists_by_transaction_ref(cls, ref: str | None) -> bool:
-        if not ref:
+        if not isinstance(ref, str) or not ref.strip():
             return False
         stmt = (
             select(cls.id)
@@ -318,14 +389,14 @@ class Invoice(BaseModel):
     ) -> list[Invoice]:
         stmt = select(cls).join(User, cls.user_id == User.id)
         if keyword and keyword.strip():
-            pattern = f'%{keyword.strip()}%'
+            pattern = f'%{_escape_like(keyword.strip())}%'
             conditions = [
-                User.full_name.ilike(pattern),
-                User.email.ilike(pattern),
-                User.phone.ilike(pattern),
-                cls.transaction_ref.ilike(pattern),
-                cls.payment_method.ilike(pattern),
-                cast(cls.id, String).ilike(pattern),
+                User.full_name.ilike(pattern, escape='\\'),
+                User.email.ilike(pattern, escape='\\'),
+                User.phone.ilike(pattern, escape='\\'),
+                cls.transaction_ref.ilike(pattern, escape='\\'),
+                cls.payment_method.ilike(pattern, escape='\\'),
+                cast(cls.id, String).ilike(pattern, escape='\\'),
             ]
             stmt = stmt.where(or_(*conditions))
         if status:
@@ -363,5 +434,5 @@ class Invoice(BaseModel):
         result = {month: Decimal(0) for month in range(1, 13)}
         for month, total in db.session.execute(stmt).all():
             if month is not None and total is not None:
-                result[int(month)] = _to_decimal(total)
+                result[int(month)] = to_decimal(total)
         return result
