@@ -70,9 +70,12 @@ def process_one(handlers: Mapping[str, JobHandler] | None = None) -> bool:
     except Exception as exc:
         logger.exception('Xử lý job %s (%s) thất bại', job_id, job_type)
         error_message = f'{type(exc).__name__}: {exc}'[:_MAX_ERROR_LENGTH]
+        # Xoá session để không commit phần dở dang hoặc lỗi session handler để lại.
+        db.session.remove()
         with db_transaction():
             JobQueue.mark_failed(job_id, error_message)
     else:
+        db.session.remove()
         with db_transaction():
             JobQueue.mark_done(job_id)
     return True
