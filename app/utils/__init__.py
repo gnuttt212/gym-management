@@ -24,6 +24,13 @@ def to_decimal(value: Decimal | float | str) -> Decimal:
 _to_decimal = to_decimal
 
 
+def relative_request_url(req) -> str:
+    """Trả đường dẫn nội bộ tương đối (kèm query string nếu có) để dùng làm next."""
+    if req.query_string:
+        return f"{req.path}?{req.query_string.decode('utf-8', 'ignore')}"
+    return req.path
+
+
 def set_no_store_headers(response):
     response.headers['Cache-Control'] = 'no-store'
     return response

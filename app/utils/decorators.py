@@ -4,6 +4,7 @@ from flask import abort, flash, jsonify, redirect, request, url_for
 from flask_login import current_user
 
 from app.models.user import UserRoleEnum
+from app.utils import relative_request_url
 
 
 def role_required(*allowed_roles: UserRoleEnum):
@@ -26,7 +27,9 @@ def role_required(*allowed_roles: UserRoleEnum):
                         401,
                     )
                 flash('Vui lòng đăng nhập để tiếp tục.', 'warning')
-                return redirect(url_for('auth.login', next=request.url))
+                return redirect(
+                    url_for('auth.login', next=relative_request_url(request))
+                )
 
             if current_user.role not in allowed_roles:
                 if is_api:
