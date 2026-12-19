@@ -1,0 +1,160 @@
+{% extends 'base.html' %}
+{% block title %}Quản lý danh mục bài tập{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <h3 class="fw-bold mb-1">Quản lý danh mục bài tập (UC-13)</h3>
+  <p class="text-muted mb-0">Khi xóa bài tập đã dùng trong giáo án, hệ thống tự động chuyển sang <em>Ngừng áp dụng</em> để bảo toàn lịch sử (BR-09).</p>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white py-3">
+        <h6 class="fw-bold mb-0" id="exFormTitle">
+          {% if form_data.get('id') %}Cập nhật bài tập #{{ form_data.get('id') }}{% else %}Thêm bài tập mới{% endif %}
+        </h6>
+      </div>
+      <div class="card-body">
+        {% if form_error %}
+          <div class="alert alert-danger small">{{ form_error }}</div>
+        {% endif %}
+        <form method="POST" action="{{ url_for('admin.save_exercise') }}" id="exForm">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="id" id="exId" value="{{ form_data.get('id', '') }}">
+          <div class="mb-3">
+            <label class="form-label">Tên bài tập <span class="text-danger">*</span></label>
+            <input type="text" name="name" id="exName" class="form-control" required maxlength="100" value="{{ form_data.get('name', '') }}">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Nhóm cơ</label>
+            <input type="text" name="muscle_group" id="exMuscle" class="form-control" maxlength="100" placeholder="VD: Ngực, Lưng, Chân..." value="{{ form_data.get('muscle_group', '') }}">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Mô tả hướng dẫn</label>
+            <textarea name="description" id="exDesc" class="form-control" rows="3">{{ form_data.get('description', '') }}</textarea>
+          </div>
+          <div class="form-check form-switch mb-3">
+            <input class="form-check-input" type="checkbox" name="is_active" id="exActive" {% if form_data.get('is_active', True) %}checked{% endif %}>
+            <label class="form-check-label" for="exActive">Đang áp dụng</label>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary flex-grow-1">Lưu bài tập</button>
+            <button type="button" class="btn btn-outline-secondary" id="exReset">Đặt lại</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold mb-0">Danh sách bài tập</h6>
+        <span class="small text-muted" id="exCount">Đang tải...</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Tên bài tập</th>
+              <th>Nhóm cơ</th>
+              <th>Trạng thái</th>
+              <th class="text-end">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="exTableBody">
+            <tr><td colspan="4" class="text-center text-muted py-4">Đang tải danh sách bài tập...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function() {
+    const csrfToken = '{{ csrf_token() }}';
+    const tbody = document.getElementById('exTableBody');
+    const countEl = document.getElementById('exCount');
+    const titleEl = document.getElementById('exFormTitle');
+    const idEl = document.getElementById('exId');
+    const nameEl = document.getElementById('exName');
+    const muscleEl = document.getElementById('exMuscle');
+    const descEl = document.getElementById('exDesc');
+    const activeEl = document.getElementById('exActive');
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    async function loadExercises() {
+      try {
+        const res = await fetch('{{ url_for("admin.api_exercises") }}', { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const items = data.exercises || [];
+        countEl.textContent = items.length + ' bài tập';
+
+        if (items.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-4">Chưa có bài tập nào.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = items.map(ex => `
+          <tr>
+            <td>
+              <div class="fw-semibold">${escapeHtml(ex.name)}</div>
+              <div class="small text-muted">${escapeHtml(ex.description)}</div>
+            </td>
+            <td>${escapeHtml(ex.muscleGroup || '-')}</td>
+            <td>
+              <span class="badge ${ex.isActive ? 'bg-success' : 'bg-secondary'}">
+                ${ex.isActive ? 'Đang áp dụng' : 'Ngừng áp dụng'}
+              </span>
+              ${ex.isUsed ? '<div class="small text-muted mt-1">Đã dùng trong lịch tập</div>' : ''}
+            </td>
+            <td class="text-end text-nowrap">
+              <button type="button" class="btn btn-outline-primary btn-sm me-1 edit-ex" data-json='${escapeHtml(JSON.stringify(ex))}'>Sửa</button>
+              <form method="POST" action="/admin/exercises/${ex.id}/delete" class="d-inline" onsubmit="return confirm('${ex.isUsed ? 'Bài tập đã dùng trong lịch tập sẽ chuyển sang Ngừng áp dụng. Tiếp tục?' : 'Xóa hẳn bài tập này?'}');">
+                <input type="hidden" name="csrf_token" value="${csrfToken}">
+                <button type="submit" class="btn btn-outline-danger btn-sm">${ex.isUsed ? 'Ẩn' : 'Xóa'}</button>
+              </form>
+            </td>
+          </tr>
+        `).join('');
+
+        tbody.querySelectorAll('.edit-ex').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const ex = JSON.parse(btn.dataset.json);
+            titleEl.textContent = 'Cập nhật bài tập #' + ex.id;
+            idEl.value = ex.id;
+            nameEl.value = ex.name;
+            muscleEl.value = ex.muscleGroup;
+            descEl.value = ex.description;
+            activeEl.checked = ex.isActive;
+          });
+        });
+      } catch (err) {
+        countEl.textContent = 'Lỗi';
+        tbody.innerHTML = '<tr><td colspan="4" class="text-center text-danger py-4">Không tải được danh sách bài tập.</td></tr>';
+      }
+    }
+
+    document.getElementById('exReset').addEventListener('click', () => {
+      titleEl.textContent = 'Thêm bài tập mới';
+      idEl.value = '';
+      nameEl.value = '';
+      muscleEl.value = '';
+      descEl.value = '';
+      activeEl.checked = true;
+    });
+
+    loadExercises();
+  })();
+</script>
+{% endblock %}

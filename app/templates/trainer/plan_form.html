@@ -1,0 +1,149 @@
+{% extends 'base.html' %}
+{% block title %}Thiết lập kế hoạch tập luyện{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h3 class="fw-bold mb-1">Thiết lập kế hoạch tập luyện (UC-10)</h3>
+    <p class="text-muted mb-0">
+      Hội viên: <strong>{{ member.full_name }}</strong> ({{ member.email }}) &bull;
+      Giới hạn tối đa: <span class="badge bg-warning text-dark">{{ max_days }} ngày/tuần</span> (BR-07)
+    </p>
+  </div>
+  <a href="{{ url_for('trainer.members') }}" class="btn btn-outline-secondary">Quay lại danh sách</a>
+</div>
+
+{% if errors %}
+  <div class="alert alert-danger">
+    <div class="fw-bold mb-1">Vui lòng kiểm tra lại dữ liệu:</div>
+    <ul class="mb-0">
+      {% for err in errors %}
+        <li>{{ err }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+{% endif %}
+
+<form method="POST" action="{{ url_for('trainer.save_plan') }}" class="card border-0 shadow-sm mb-4" id="planForm">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="member_id" value="{{ member.id }}">
+  <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+    <h6 class="fw-bold mb-0">Danh sách bài tập trong tuần</h6>
+    <button type="button" class="btn btn-outline-primary btn-sm" id="addRowBtn">+ Thêm dòng bài tập</button>
+  </div>
+  <div class="card-body">
+    <div class="table-responsive">
+      <table class="table align-middle" id="itemsTable">
+        <thead class="table-light">
+          <tr>
+            <th style="width: 170px;">Ngày tập</th>
+            <th>Bài tập (chỉ bài đang áp dụng)</th>
+            <th style="width: 130px;">Số hiệp (Sets)</th>
+            <th style="width: 140px;">Số lần/hiệp (Reps)</th>
+            <th style="width: 80px;"></th>
+          </tr>
+        </thead>
+        <tbody id="itemsBody">
+          {% for item in items %}
+            <tr>
+              <td>
+                <select name="day_of_week[]" class="form-select form-select-sm" required>
+                  {% for code, label in days_of_week %}
+                    <option value="{{ code }}" {% if item.day_of_week == code %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </td>
+              <td>
+                <select name="exercise_id[]" class="form-select form-select-sm" required>
+                  <option value="">-- Chọn bài tập --</option>
+                  {% for ex in exercises %}
+                    <option value="{{ ex.id }}" {% if item.exercise_id|string == ex.id|string %}selected{% endif %}>
+                      {{ ex.name }}{% if ex.muscle_group %} ({{ ex.muscle_group }}){% endif %}
+                    </option>
+                  {% endfor %}
+                </select>
+              </td>
+              <td><input type="number" name="sets[]" class="form-control form-control-sm" min="1" required value="{{ item.sets }}"></td>
+              <td><input type="number" name="reps[]" class="form-control form-control-sm" min="1" required value="{{ item.reps }}"></td>
+              <td class="text-end"><button type="button" class="btn btn-outline-danger btn-sm remove-row">Xóa</button></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="small text-muted mb-0">
+      Lưu ý (BR-06, BR-08): Không trùng cùng 1 bài tập trong cùng 1 ngày. Khi lưu thành công, kế hoạch đang áp dụng trước đó sẽ được chuyển vào lịch sử.
+    </p>
+  </div>
+  <div class="card-footer bg-white d-flex justify-content-end">
+    <button type="submit" class="btn btn-success">Lưu kế hoạch tập luyện</button>
+  </div>
+</form>
+
+{% if history_plans %}
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3">
+      <h6 class="fw-bold mb-0">Lịch sử kế hoạch cũ của {{ member.full_name }}</h6>
+    </div>
+    <div class="card-body">
+      {% for plan in history_plans %}
+        <div class="mb-3 pb-2 border-bottom">
+          <div class="fw-semibold small text-muted mb-1">Giáo án #{{ plan.id }} &mdash; Ngày {{ plan.created_date.strftime('%d/%m/%Y') }}</div>
+          <ul class="small mb-0">
+            {% for d in plan.details %}
+              <li>{{ d.day_of_week | day_label }}: <strong>{{ d.exercise.name if d.exercise else ('#' ~ d.exercise_id) }}</strong> &mdash; {{ d.sets }} hiệp x {{ d.reps }} lần</li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<template id="rowTemplate">
+  <tr>
+    <td>
+      <select name="day_of_week[]" class="form-select form-select-sm" required>
+        {% for code, label in days_of_week %}
+          <option value="{{ code }}">{{ label }}</option>
+        {% endfor %}
+      </select>
+    </td>
+    <td>
+      <select name="exercise_id[]" class="form-select form-select-sm" required>
+        <option value="">-- Chọn bài tập --</option>
+        {% for ex in exercises %}
+          <option value="{{ ex.id }}">{{ ex.name }}{% if ex.muscle_group %} ({{ ex.muscle_group }}){% endif %}</option>
+        {% endfor %}
+      </select>
+    </td>
+    <td><input type="number" name="sets[]" class="form-control form-control-sm" min="1" required value="3"></td>
+    <td><input type="number" name="reps[]" class="form-control form-control-sm" min="1" required value="12"></td>
+    <td class="text-end"><button type="button" class="btn btn-outline-danger btn-sm remove-row">Xóa</button></td>
+  </tr>
+</template>
+<script>
+  (function() {
+    const body = document.getElementById('itemsBody');
+    const tpl = document.getElementById('rowTemplate');
+    const addBtn = document.getElementById('addRowBtn');
+
+    function addRow() {
+      body.appendChild(tpl.content.cloneNode(true));
+    }
+
+    addBtn.addEventListener('click', addRow);
+    body.addEventListener('click', function(e) {
+      if (e.target.classList.contains('remove-row')) {
+        e.target.closest('tr').remove();
+      }
+    });
+
+    if (body.children.length === 0) {
+      addRow();
+    }
+  })();
+</script>
+{% endblock %}

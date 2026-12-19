@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+{% block title %}Kế hoạch tập luyện cá nhân{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <h3 class="fw-bold mb-1">Kế hoạch tập luyện cá nhân (UC-11)</h3>
+  {% if latest_sub %}
+    <p class="text-muted mb-0">
+      Gói hiện tại: <strong>{{ latest_sub.package.name }}</strong> (hết hạn {{ latest_sub.end_date.strftime('%d/%m/%Y') }})
+      {% if latest_sub.trainer and latest_sub.trainer.user %}
+        &bull; HLV: <strong>{{ latest_sub.trainer.user.full_name }}</strong>
+      {% else %}
+        &bull; <span class="text-warning fw-semibold">Đang chờ phân công HLV</span>
+      {% endif %}
+    </p>
+  {% endif %}
+</div>
+
+{% if not latest_sub %}
+  <div class="alert alert-warning">
+    Bạn hiện chưa có gói tập còn hạn.
+    <a href="{{ url_for('member.packages') }}" class="alert-link">Đăng ký / gia hạn gói tập ngay</a>.
+  </div>
+{% endif %}
+
+{% if active_plan %}
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+      <div>
+        <h5 class="fw-bold mb-0">Giáo án đang áp dụng</h5>
+        <small class="text-muted">
+          Ngày lập: {{ active_plan.created_date.strftime('%d/%m/%Y') }}
+          {% if active_plan.trainer and active_plan.trainer.user %}
+            &bull; HLV phụ trách: {{ active_plan.trainer.user.full_name }}
+          {% endif %}
+        </small>
+      </div>
+      <span class="badge bg-success">Đang áp dụng</span>
+    </div>
+    <div class="card-body">
+      {% if grouped_details %}
+        <div class="row g-3">
+          {% for code, label, items in grouped_details %}
+            <div class="col-md-6">
+              <div class="border rounded p-3 h-100 bg-light">
+                <h6 class="fw-bold text-primary mb-2">{{ label }}</h6>
+                <div class="table-responsive">
+                  <table class="table table-sm mb-0">
+                    <thead>
+                      <tr>
+                        <th>Bài tập</th>
+                        <th class="text-center">Hiệp</th>
+                        <th class="text-center">Lần/hiệp</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for item in items %}
+                        <tr>
+                          <td>
+                            {{ item.exercise.name if item.exercise else ('#' ~ item.exercise_id) }}
+                            {% if item.exercise and item.exercise.muscle_group %}
+                              <div class="small text-muted">{{ item.exercise.muscle_group }}</div>
+                            {% endif %}
+                          </td>
+                          <td class="text-center">{{ item.sets }}</td>
+                          <td class="text-center">{{ item.reps }}</td>
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-muted mb-0">Chưa có bài tập nào trong giáo án này.</p>
+      {% endif %}
+    </div>
+  </div>
+{% else %}
+  <div class="alert alert-info">Huấn luyện viên chưa thiết lập kế hoạch tập luyện cho bạn.</div>
+{% endif %}
+
+{% if history_plans %}
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3">
+      <h6 class="fw-bold mb-0">Lịch sử giáo án cũ</h6>
+    </div>
+    <div class="card-body">
+      <div class="accordion" id="planHistory">
+        {% for plan in history_plans %}
+          <div class="accordion-item">
+            <h2 class="accordion-header">
+              <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#hist-{{ plan.id }}">
+                Giáo án #{{ plan.id }} &mdash; Ngày {{ plan.created_date.strftime('%d/%m/%Y') }}
+                {% if plan.trainer and plan.trainer.user %} (HLV: {{ plan.trainer.user.full_name }}){% endif %}
+              </button>
+            </h2>
+            <div id="hist-{{ plan.id }}" class="accordion-collapse collapse" data-bs-parent="#planHistory">
+              <div class="accordion-body">
+                <table class="table table-sm mb-0">
+                  <thead>
+                    <tr>
+                      <th>Ngày tập</th>
+                      <th>Bài tập</th>
+                      <th class="text-center">Hiệp</th>
+                      <th class="text-center">Lần/hiệp</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for d in plan.details %}
+                      <tr>
+                        <td>{{ d.day_of_week | day_label }}</td>
+                        <td>{{ d.exercise.name if d.exercise else ('#' ~ d.exercise_id) }}</td>
+                        <td class="text-center">{{ d.sets }}</td>
+                        <td class="text-center">{{ d.reps }}</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

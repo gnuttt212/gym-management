@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block title %}{% if is_renewal %}Gia hạn gói tập{% else %}Đăng ký gói tập{% endif %}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h3 class="fw-bold mb-1">
+      {% if is_renewal %}Gia hạn gói tập trực tuyến (UC-04){% else %}Đăng ký gói tập trực tuyến (UC-03){% endif %}
+    </h3>
+    <p class="text-muted mb-0">
+      {% if latest_sub %}
+        Gói hiện tại: <strong>{{ latest_sub.package.name }}</strong> (hết hạn {{ latest_sub.end_date.strftime('%d/%m/%Y') }}). Khi gia hạn, thời hạn mới sẽ được cộng dồn nối tiếp.
+      {% else %}
+        Chọn gói tập phù hợp để kích hoạt tư cách Hội viên và nhận lịch tập cá nhân từ HLV.
+      {% endif %}
+    </p>
+  </div>
+</div>
+
+{% if not packages %}
+  <div class="alert alert-info">Hiện chưa có gói tập nào đang mở bán.</div>
+{% else %}
+  <div class="row g-4">
+    {% for pkg in packages %}
+      <div class="col-md-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body d-flex flex-column p-4">
+            <h5 class="fw-bold mb-1">{{ pkg.name }}</h5>
+            <div class="text-muted small mb-3">Thời hạn: {{ pkg.duration_months }} tháng</div>
+            <div class="display-6 fs-3 fw-bold text-primary mb-3">{{ pkg.price | vnd }}</div>
+            <p class="small text-secondary flex-grow-1">{{ pkg.description or 'Đầy đủ tiện ích phòng tập và hỗ trợ huấn luyện viên cá nhân.' }}</p>
+            <form method="POST" action="{{ url_for('member.checkout') }}" class="mt-3">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="package_id" value="{{ pkg.id }}">
+              <button type="submit" class="btn btn-primary w-100">
+                {% if is_renewal %}Gia hạn gói này{% else %}Chọn & Thanh toán{% endif %}
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}
+{% endblock %}

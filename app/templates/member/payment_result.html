@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% block title %}Kết quả thanh toán{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm border-0 mx-auto" style="max-width: 620px;">
+  <div class="card-body p-4 text-center">
+    {% if success %}
+      <div class="badge bg-success fs-6 mb-3 px-3 py-2">Thành công</div>
+      <h4 class="fw-bold mb-2">{{ message }}</h4>
+      <p class="text-muted small mb-4">Email xác nhận gói tập đã được đưa vào hàng đợi gửi bất đồng bộ (UC-16).</p>
+
+      <ul class="list-group list-group-flush text-start mb-4">
+        <li class="list-group-item d-flex justify-content-between">
+          <span>Gói tập</span><strong>{{ package.name }}</strong>
+        </li>
+        <li class="list-group-item d-flex justify-content-between">
+          <span>Thời hạn</span>
+          <strong>{{ subscription.start_date.strftime('%d/%m/%Y') }} – {{ subscription.end_date.strftime('%d/%m/%Y') }}</strong>
+        </li>
+        <li class="list-group-item d-flex justify-content-between">
+          <span>Trạng thái gói</span>
+          <span class="badge {% if subscription.status == 'ACTIVE' %}bg-success{% else %}bg-warning text-dark{% endif %}">
+            {{ subscription.status | sub_status_label }}
+          </span>
+        </li>
+        <li class="list-group-item d-flex justify-content-between">
+          <span>Huấn luyện viên</span>
+          <strong>
+            {% if subscription.trainer and subscription.trainer.user %}
+              {{ subscription.trainer.user.full_name }}
+            {% else %}
+              Đang chờ phân công
+            {% endif %}
+          </strong>
+        </li>
+        <li class="list-group-item d-flex justify-content-between">
+          <span>Số tiền đã thanh toán</span><strong class="text-primary">{{ invoice.amount | vnd }}</strong>
+        </li>
+        <li class="list-group-item d-flex justify-content-between">
+          <span>Mã giao dịch</span><code>{{ invoice.transaction_ref }}</code>
+        </li>
+      </ul>
+
+      <div class="d-flex justify-content-center gap-2">
+        <a href="{{ url_for('member.my_invoices') }}" class="btn btn-outline-dark">Xem hóa đơn</a>
+        <a href="{{ url_for('main.index') }}" class="btn btn-primary">Về trang chủ</a>
+      </div>
+    {% else %}
+      <div class="badge bg-danger fs-6 mb-3 px-3 py-2">Không thành công</div>
+      <h4 class="fw-bold mb-2">{{ message }}</h4>
+      <p class="text-muted small mb-4">Mã giao dịch: <code>{{ transaction_ref }}</code>. Không có hóa đơn nào được phát sinh.</p>
+      <div class="d-flex justify-content-center gap-2">
+        <a href="{{ url_for('member.packages') }}" class="btn btn-primary">Chọn lại gói tập</a>
+        <a href="{{ url_for('main.index') }}" class="btn btn-outline-secondary">Về trang chủ</a>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

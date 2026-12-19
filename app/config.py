@@ -42,6 +42,9 @@ class Config:
 
     REDIS_HOST = os.environ.get('REDIS_HOST', 'localhost')
     REDIS_PORT = int(os.environ.get('REDIS_PORT', '6379'))
+    AUTO_PROCESS_JOBS = (
+        os.environ.get('AUTO_PROCESS_JOBS', 'true').lower() == 'true'
+    )
 
 
 class DevelopmentConfig(Config):
