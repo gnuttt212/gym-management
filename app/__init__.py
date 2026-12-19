@@ -20,24 +20,27 @@ def create_app(config_name: str | None = None) -> Flask:
     app = Flask(__name__)
     app.config.from_object(config_by_name[config_name])
 
-    # ── Redis client (graceful fallback if unavailable) ─────────
     import app.extensions as ext
-    try:
-        ext.redis_client = redis_lib.Redis(
-            host=app.config['REDIS_HOST'],
-            port=app.config['REDIS_PORT'],
-            decode_responses=True,
-        )
-        ext.redis_client.ping()  # Test connection
-        app.config['SESSION_REDIS'] = redis_lib.Redis(
-            host=app.config['REDIS_HOST'],
-            port=app.config['REDIS_PORT'],
-        )
-    except (redis_lib.ConnectionError, redis_lib.TimeoutError):
-        # Fallback to filesystem session if Redis is not available
-        app.logger.warning('Redis not available – falling back to filesystem session.')
-        app.config['SESSION_TYPE'] = 'filesystem'
-        ext.redis_client = None
+
+    if app.config.get('SESSION_TYPE') == 'redis':
+        try:
+            ext.redis_client = redis_lib.Redis(
+                host=app.config['REDIS_HOST'],
+                port=app.config['REDIS_PORT'],
+                decode_responses=True,
+            )
+            ext.redis_client.ping()
+            app.config['SESSION_REDIS'] = redis_lib.Redis(
+                host=app.config['REDIS_HOST'],
+                port=app.config['REDIS_PORT'],
+            )
+        except (redis_lib.ConnectionError, redis_lib.TimeoutError):
+            # Không có Redis cục bộ vẫn chạy được bằng session filesystem.
+            app.logger.warning(
+                'Redis not available – falling back to filesystem session.'
+            )
+            app.config['SESSION_TYPE'] = 'filesystem'
+            ext.redis_client = None
 
     db.init_app(app)
     migrate.init_app(app, db)
@@ -50,18 +53,22 @@ def create_app(config_name: str | None = None) -> Flask:
     from .controllers.admin_bp import admin_bp
     from .controllers.auth_bp import auth_bp
     from .controllers.counter_bp import counter_bp
+    from .controllers.exercise_bp import exercise_bp
     from .controllers.main_bp import main_bp
-    from .controllers.member_bp import member_bp
-    from .controllers.trainer_bp import trainer_bp
+    from .controllers.package_bp import package_bp
+    from .controllers.report_bp import report_bp
+    from .controllers.workout_bp import workout_bp
     from .errors import register_error_handlers
 
     register_error_handlers(app)
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
-    app.register_blueprint(member_bp)
+    app.register_blueprint(package_bp)
     app.register_blueprint(counter_bp)
-    app.register_blueprint(trainer_bp)
+    app.register_blueprint(workout_bp)
+    app.register_blueprint(exercise_bp)
+    app.register_blueprint(report_bp)
     app.register_blueprint(admin_bp)
 
     return app

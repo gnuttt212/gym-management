@@ -2,6 +2,7 @@
 {% block title %}Trang chủ hệ thống{% endblock %}
 
 {% block content %}
+{% set role_name = current_user.role.name %}
 <div class="card shadow-sm border-0">
   <div class="card-body p-4">
     <h5 class="fw-bold mb-3">Thông tin phiên đăng nhập hiện tại</h5>
@@ -10,9 +11,57 @@
       <li class="list-group-item"><strong>Email:</strong> {{ current_user.email }}</li>
       <li class="list-group-item"><strong>Số điện thoại:</strong> {{ current_user.phone }}</li>
       <li class="list-group-item"><strong>Giới tính / Năm sinh:</strong> {{ current_user.gender }} - {{ current_user.birth_year }}</li>
-      <li class="list-group-item"><strong>Vai trò (Role):</strong> <span class="badge bg-primary">{{ current_user.role.name }}</span></li>
+      <li class="list-group-item"><strong>Vai trò (Role):</strong> <span class="badge bg-primary">{{ role_name }}</span></li>
       <li class="list-group-item"><strong>Trạng thái (Status):</strong> <span class="badge bg-success">{{ current_user.status }}</span></li>
     </ul>
   </div>
 </div>
+
+{% if role_name == 'ADMIN' %}
+<div class="card shadow-sm border-0 mt-4">
+  <div class="card-body p-4">
+    <h5 class="fw-bold mb-3">Khối Quản trị hệ thống</h5>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{{ url_for('admin.index') }}" class="btn btn-outline-primary">Quản trị người dùng</a>
+      <a href="{{ url_for('package.index') }}" class="btn btn-outline-primary">Quản lý gói tập</a>
+      <a href="{{ url_for('exercise.manage_exercises') }}" class="btn btn-outline-primary">Quản lý bài tập</a>
+      <a href="{{ url_for('report.revenue') }}" class="btn btn-outline-primary">Báo cáo doanh thu</a>
+    </div>
+  </div>
+</div>
+{% elif role_name in ('RECEPTIONIST', 'CASHIER') %}
+<div class="card shadow-sm border-0 mt-4">
+  <div class="card-body p-4">
+    <h5 class="fw-bold mb-3">Khối Nghiệp vụ quầy</h5>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{{ url_for('package.index') }}" class="btn btn-outline-primary">Gói tập</a>
+      <a href="{{ url_for('counter.index') }}" class="btn btn-outline-primary">Quầy giao dịch</a>
+    </div>
+  </div>
+</div>
+{% elif role_name == 'TRAINER' %}
+<div class="card shadow-sm border-0 mt-4">
+  <div class="card-body p-4">
+    <h5 class="fw-bold mb-3">Khối Huấn luyện viên</h5>
+    <a href="{{ url_for('workout.index') }}" class="btn btn-outline-primary">Kế hoạch tập luyện</a>
+  </div>
+</div>
+{% elif role_name == 'MEMBER' %}
+<div class="card shadow-sm border-0 mt-4">
+  <div class="card-body p-4">
+    <h5 class="fw-bold mb-3">Khối Hội viên</h5>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{{ url_for('package.index') }}" class="btn btn-outline-primary">Gói tập</a>
+      <a href="{{ url_for('workout.index') }}" class="btn btn-outline-primary">Kế hoạch tập luyện</a>
+    </div>
+  </div>
+</div>
+{% elif role_name == 'CUSTOMER' %}
+<div class="card shadow-sm border-0 mt-4">
+  <div class="card-body p-4">
+    <h5 class="fw-bold mb-3">Khối Khách hàng</h5>
+    <a href="{{ url_for('package.index') }}" class="btn btn-outline-primary">Xem gói tập</a>
+  </div>
+</div>
+{% endif %}
 {% endblock %}
