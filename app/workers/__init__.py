@@ -1,1 +1,1 @@
-"""Tiến trình nền xử lý job (chạy bằng ``python -m app.workers.queue_worker``)."""
+"""Celery worker và các task nền cho công việc bất đồng bộ."""

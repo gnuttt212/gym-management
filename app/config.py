@@ -50,6 +50,13 @@ class Config:
     REDIS_HOST = os.environ.get("REDIS_HOST", "localhost")
     REDIS_PORT = int(os.environ.get("REDIS_PORT", "6379"))
 
+    CELERY_BROKER_URL = (
+        os.environ.get("CELERY_BROKER_URL", "").strip()
+        or f"redis://{REDIS_HOST}:{REDIS_PORT}/0"
+    )
+    CELERY_TASK_ALWAYS_EAGER = False
+    CELERY_TASK_EAGER_PROPAGATES = False
+
 
 class DevelopmentConfig(Config):
     DEBUG = True
@@ -66,6 +73,7 @@ class TestingConfig(Config):
     )
     SESSION_TYPE = "filesystem"
     WTF_CSRF_ENABLED = False
+    CELERY_TASK_ALWAYS_EAGER = True
 
 
 config_by_name = {

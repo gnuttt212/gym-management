@@ -20,6 +20,10 @@ def create_app(config_name: str | None = None) -> Flask:
     app = Flask(__name__)
     app.config.from_object(config_by_name[config_name])
 
+    from .workers.celery_app import init_celery
+
+    init_celery(app)
+
     import app.extensions as ext
 
     if app.config.get('SESSION_TYPE') == 'redis':
