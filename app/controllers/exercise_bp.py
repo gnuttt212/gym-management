@@ -96,18 +96,33 @@ def save_exercise():
 
     if not name:
         flash('Vui lòng nhập tên bài tập.', 'danger')
-        return render_template('admin/exercises.html', form_data=form_data), 422
+        return (
+            render_template('admin/exercises.html', form_data=form_data),
+            422,
+        )
     if len(name) > _MAX_EXERCISE_TEXT_LENGTH:
         flash('Tên bài tập không vượt quá 100 ký tự.', 'danger')
-        return render_template('admin/exercises.html', form_data=form_data), 422
-    if muscle_group is not None and len(muscle_group) > _MAX_EXERCISE_TEXT_LENGTH:
+        return (
+            render_template('admin/exercises.html', form_data=form_data),
+            422,
+        )
+    if (
+        muscle_group is not None
+        and len(muscle_group) > _MAX_EXERCISE_TEXT_LENGTH
+    ):
         flash('Nhóm cơ không vượt quá 100 ký tự.', 'danger')
-        return render_template('admin/exercises.html', form_data=form_data), 422
+        return (
+            render_template('admin/exercises.html', form_data=form_data),
+            422,
+        )
     if Exercise.exists_by_name(
         name, exclude_id=editing.id if editing is not None else None
     ):
         flash('Tên bài tập đã tồn tại.', 'danger')
-        return render_template('admin/exercises.html', form_data=form_data), 422
+        return (
+            render_template('admin/exercises.html', form_data=form_data),
+            422,
+        )
 
     try:
         with db_transaction():
@@ -119,7 +134,10 @@ def save_exercise():
                 )
     except IntegrityError:
         flash('Tên bài tập đã tồn tại.', 'danger')
-        return render_template('admin/exercises.html', form_data=form_data), 422
+        return (
+            render_template('admin/exercises.html', form_data=form_data),
+            422,
+        )
 
     if editing is None:
         flash('Đã thêm bài tập.', 'success')
@@ -128,26 +146,31 @@ def save_exercise():
     return redirect(url_for('exercise.manage_exercises'))
 
 
-@exercise_bp.route('/admin/exercises/<int:exercise_id>/delete', methods=['POST'])
+@exercise_bp.route('/admin/exercises/<exercise_id>/delete', methods=['POST'])
 @role_required(UserRoleEnum.ADMIN)
-def delete_exercise(exercise_id: int):
+def delete_exercise(exercise_id: str):
+    parsed_id = _parse_positive_int(exercise_id)
+    if parsed_id is None:
+        abort(404)
+
     try:
         with db_transaction():
-            exercise = Exercise.get_by_id(exercise_id)
+            exercise = Exercise.get_by_id(parsed_id)
             if exercise is None:
                 abort(404)
 
-            if WorkoutDetail.is_used_in_plans(exercise_id):
-                Exercise.deactivate(exercise_id)
+            if WorkoutDetail.is_used_in_plans(parsed_id):
+                Exercise.deactivate(parsed_id)
                 was_deleted = False
-            elif Exercise.delete(exercise_id):
+            elif Exercise.delete(parsed_id):
                 was_deleted = True
             else:
-                Exercise.deactivate(exercise_id)
+                Exercise.deactivate(parsed_id)
                 was_deleted = False
     except IntegrityError:
         flash(
-            'Không thể xóa bài tập vì vừa có kế hoạch tập sử dụng. Vui lòng thử lại.',
+            'Không thể xóa bài tập vì vừa có kế hoạch tập sử dụng. '
+            'Vui lòng thử lại.',
             'danger',
         )
         return redirect(url_for('exercise.manage_exercises'))
@@ -156,7 +179,8 @@ def delete_exercise(exercise_id: int):
         flash('Đã xóa bài tập khỏi danh mục.', 'success')
     else:
         flash(
-            'Bài tập đã từng được sử dụng nên chuyển sang trạng thái Ngừng áp dụng.',
+            'Bài tập đã từng được sử dụng nên chuyển sang trạng thái '
+            'Ngừng áp dụng.',
             'success',
         )
     return redirect(url_for('exercise.manage_exercises'))

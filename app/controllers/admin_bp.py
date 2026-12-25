@@ -219,10 +219,13 @@ def save_package():
     return redirect(url_for('admin.packages'))
 
 
-@admin_bp.route('/packages/<int:package_id>/toggle', methods=['POST'])
+@admin_bp.route('/packages/<package_id>/toggle', methods=['POST'])
 @role_required(UserRoleEnum.ADMIN)
-def toggle_package(package_id: int):
-    package = Package.get_by_id(package_id)
+def toggle_package(package_id: str):
+    parsed_id = _parse_int_in_range(package_id, 1)
+    if parsed_id is None:
+        abort(404)
+    package = Package.get_by_id(parsed_id)
     if package is None:
         abort(404)
 
