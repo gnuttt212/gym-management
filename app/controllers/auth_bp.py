@@ -14,6 +14,7 @@ from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy.exc import IntegrityError
 
 from app.models.user import User, UserRoleEnum
+from app.services.avatar_service import AvatarUploadError, upload_avatar
 from app.utils import is_safe_next_url
 from app.utils.db import db_transaction
 
@@ -109,6 +110,24 @@ def register():
                 422,
             )
 
+        avatar_url = None
+        avatar_file = request.files.get('avatar')
+        if (
+            avatar_file is not None
+            and avatar_file.filename
+            and avatar_file.filename.strip()
+        ):
+            try:
+                avatar_url = upload_avatar(avatar_file)
+            except AvatarUploadError as exc:
+                flash(str(exc), 'danger')
+                return (
+                    render_template(
+                        'auth/register.html', form_data=form_data
+                    ),
+                    422,
+                )
+
         try:
             with db_transaction():
                 User.register_customer(
@@ -118,6 +137,7 @@ def register():
                     phone=form_data['phone'],
                     gender=form_data['gender'],
                     birth_year=birth_year,
+                    avatar=avatar_url,
                 )
         except IntegrityError:
             flash(

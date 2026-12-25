@@ -38,6 +38,8 @@ STAFF_ROLES = (
     UserRoleEnum.TRAINER,
 )
 
+DEFAULT_AVATAR = "/static/images/default-avatar.svg"
+
 
 class User(UserMixin, BaseModel):
     __tablename__ = "users"
@@ -48,6 +50,12 @@ class User(UserMixin, BaseModel):
     phone = Column(String(20), nullable=False)
     gender = Column(String(10), nullable=False)  # Nam, Nữ, Khác
     birth_year = Column(Integer, nullable=False)
+    avatar = Column(
+        String(500),
+        nullable=False,
+        default=DEFAULT_AVATAR,
+        server_default=DEFAULT_AVATAR,
+    )
     role = Column(
         Enum(UserRoleEnum), default=UserRoleEnum.CUSTOMER, nullable=False
     )
@@ -82,7 +90,9 @@ class User(UserMixin, BaseModel):
         phone: str,
         gender: str,
         birth_year: int,
+        avatar: str | None = None,
     ) -> User:
+        cleaned_avatar = avatar.strip() if avatar else ''
         user = cls(
             full_name=full_name.strip(),
             email=email.strip().lower(),
@@ -90,6 +100,7 @@ class User(UserMixin, BaseModel):
             phone=phone.strip(),
             gender=gender,
             birth_year=birth_year,
+            avatar=cleaned_avatar or DEFAULT_AVATAR,
             role=UserRoleEnum.CUSTOMER,
             status="ACTIVE",
         )
