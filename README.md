@@ -25,7 +25,7 @@
 
 - **Backend:** Python 3.11, Flask, SQLAlchemy, Flask-Migrate, Marshmallow, Celery
 - **Frontend:** HTML, CSS, JavaScript, Bootstrap 5, Chart.js
-- **Database & Queue:** MySQL 8, Redis (broker cho Celery)
+- **Database & Queue:** MySQL 8, Redis (session đăng nhập và broker cho Celery)
 - **Bảo mật & Tiện ích:** Flask-WTF (CSRF), SMTP Email
 - **Triển khai:** Docker, Docker Compose
 
@@ -42,20 +42,20 @@ cp .env.example .env
 docker-compose up --build
 ```
 
-Lệnh `docker-compose up --build` khởi chạy cả 4 service: `web`, `worker` (Celery), `mysql` và `redis`; service `worker` xử lý các tác vụ nền như gửi email xác nhận và phân công HLV.
+Lệnh `docker-compose up --build` khởi chạy `mysql` và `redis`, chạy service one-shot `migrate` (`flask db upgrade`) rồi mới khởi chạy `web` và `worker` (Celery); service `worker` xử lý các tác vụ nền như gửi email xác nhận và phân công HLV.
 
-Trong Docker Compose, service `web` và `worker` tự ghi đè `DATABASE_URL`, `REDIS_HOST`, `REDIS_PORT` và `CELERY_BROKER_URL` sang hostname nội bộ (`mysql`, `redis`), nên `.env` tạo từ `.env.example` (vốn dùng `localhost` cho chạy trực tiếp) vẫn kết nối được trong container.
+Trong Docker Compose, các service `migrate`, `web` và `worker` tự ghi đè `DATABASE_URL`, `REDIS_HOST`, `REDIS_PORT` và `CELERY_BROKER_URL` sang hostname nội bộ (`mysql`, `redis`), nên `.env` tạo từ `.env.example` (vốn dùng `localhost` cho chạy trực tiếp) vẫn kết nối được trong container.
 
 Sau khi khởi chạy, truy cập ứng dụng tại `http://localhost:5000`.
 
 ### Chạy trực tiếp trên máy (Development)
 
-Yêu cầu: Python 3.11, MySQL 8 và Redis. Redis cần cho Celery worker; web vẫn chạy được nếu Redis chưa có nhờ session fallback filesystem, nhưng tác vụ nền thì cần Redis.
+Yêu cầu: Python 3.11, MySQL 8 và Redis. Redis cần cho session đăng nhập và Celery worker.
 
 ```bash
 pip install -r requirements.txt
 cp .env.example .env
-flask db upgrade
+flask --app run.py db upgrade
 python -m seeds.seed
 python run.py
 ```
