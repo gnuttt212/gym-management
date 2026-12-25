@@ -23,9 +23,9 @@
 
 ## Công nghệ sử dụng
 
-- **Backend:** Python 3.11, Flask, SQLAlchemy, Flask-Migrate, Marshmallow
+- **Backend:** Python 3.11, Flask, SQLAlchemy, Flask-Migrate, Marshmallow, Celery
 - **Frontend:** HTML, CSS, JavaScript, Bootstrap 5, Chart.js
-- **Database & Queue:** MySQL 8, Redis
+- **Database & Queue:** MySQL 8, Redis (broker cho Celery)
 - **Bảo mật & Tiện ích:** Flask-WTF (CSRF), SMTP Email
 - **Triển khai:** Docker, Docker Compose
 
@@ -42,11 +42,15 @@ cp .env.example .env
 docker-compose up --build
 ```
 
+Lệnh `docker-compose up --build` khởi chạy cả 4 service: `web`, `worker` (Celery), `mysql` và `redis`; service `worker` xử lý các tác vụ nền như gửi email xác nhận và phân công HLV.
+
+Trong Docker Compose, service `web` và `worker` tự ghi đè `DATABASE_URL`, `REDIS_HOST`, `REDIS_PORT` và `CELERY_BROKER_URL` sang hostname nội bộ (`mysql`, `redis`), nên `.env` tạo từ `.env.example` (vốn dùng `localhost` cho chạy trực tiếp) vẫn kết nối được trong container.
+
 Sau khi khởi chạy, truy cập ứng dụng tại `http://localhost:5000`.
 
 ### Chạy trực tiếp trên máy (Development)
 
-Yêu cầu: Python 3.11, MySQL 8 và Redis.
+Yêu cầu: Python 3.11, MySQL 8 và Redis. Redis cần cho Celery worker; web vẫn chạy được nếu Redis chưa có nhờ session fallback filesystem, nhưng tác vụ nền thì cần Redis.
 
 ```bash
 pip install -r requirements.txt
@@ -54,6 +58,22 @@ cp .env.example .env
 flask db upgrade
 python -m seeds.seed
 python run.py
+```
+
+Chạy Celery worker ở terminal riêng:
+
+```bash
+celery -A app.workers.celery_app:celery_app worker --loglevel=info
+```
+
+Biến `CELERY_BROKER_URL` là tuỳ chọn; nếu để trống sẽ dùng mặc định `redis://<REDIS_HOST>:<REDIS_PORT>/0`.
+
+Nếu database dev/test còn bảng hàng đợi cũ từ nhánh trước, bảng đó không bị xoá tự động và không ảnh hưởng việc tạo bảng; có thể xoá thủ công khi không còn dùng.
+
+**Windows:** nên chạy Redis qua Docker/WSL/Memurai và chạy worker với `--pool=solo` (hoặc `--pool=threads`), ví dụ:
+
+```bash
+celery -A app.workers.celery_app:celery_app worker --loglevel=info --pool=solo
 ```
 
 ## Tài liệu liên quan
