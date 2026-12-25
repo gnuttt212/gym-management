@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}Cấu hình giới hạn ngày tập{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-7 col-lg-5">
+    <div class="card shadow-sm border-0 mt-3">
+      <div class="card-body p-4">
+        <h4 class="card-title fw-bold mb-1">Cấu hình giới hạn ngày tập</h4>
+        <p class="text-muted small mb-4">
+          Áp dụng cho các lần lưu kế hoạch tập luyện tiếp theo (số nguyên từ 1 đến 7 ngày/tuần).
+        </p>
+
+        <form method="POST" action="{{ url_for('admin.settings') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+          <div class="mb-3">
+            <label for="max_workout_days" class="form-label">Số ngày tập tối đa mỗi tuần</label>
+            <input type="number" id="max_workout_days" name="max_workout_days"
+                   class="form-control" min="1" max="7" step="1"
+                   value="{{ form_data.get('max_workout_days', '') }}">
+          </div>
+
+          <button type="submit" class="btn btn-primary fw-semibold">Lưu cấu hình</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
