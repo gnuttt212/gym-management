@@ -27,24 +27,27 @@ def create_app(config_name: str | None = None) -> Flask:
     import app.extensions as ext
 
     if app.config.get('SESSION_TYPE') == 'redis':
+        session_redis = redis_lib.Redis(
+            host=app.config['REDIS_HOST'],
+            port=app.config['REDIS_PORT'],
+            socket_connect_timeout=5,
+        )
         try:
-            ext.redis_client = redis_lib.Redis(
-                host=app.config['REDIS_HOST'],
-                port=app.config['REDIS_PORT'],
-                decode_responses=True,
-            )
-            ext.redis_client.ping()
-            app.config['SESSION_REDIS'] = redis_lib.Redis(
-                host=app.config['REDIS_HOST'],
-                port=app.config['REDIS_PORT'],
-            )
-        except (redis_lib.ConnectionError, redis_lib.TimeoutError):
-            # Không có Redis cục bộ vẫn chạy được bằng session filesystem.
-            app.logger.warning(
-                'Redis not available – falling back to filesystem session.'
-            )
-            app.config['SESSION_TYPE'] = 'filesystem'
-            ext.redis_client = None
+            session_redis.ping()
+        except (redis_lib.ConnectionError, redis_lib.TimeoutError) as exc:
+            raise RuntimeError(
+                'Không kết nối được Redis cho session đăng nhập tại '
+                f"{app.config['REDIS_HOST']}:{app.config['REDIS_PORT']}."
+            ) from exc
+        app.config['SESSION_REDIS'] = session_redis
+        ext.redis_client = redis_lib.Redis(
+            host=app.config['REDIS_HOST'],
+            port=app.config['REDIS_PORT'],
+            decode_responses=True,
+            socket_connect_timeout=5,
+        )
+    else:
+        ext.redis_client = None
 
     db.init_app(app)
     migrate.init_app(app, db)
