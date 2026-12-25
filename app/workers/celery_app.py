@@ -18,6 +18,13 @@ TASK_RETRY_OPTIONS = {
 _flask_app = None
 
 
+def _sync_broker_env(url: str) -> None:
+    # Celery 5.5.3 ưu tiên giá trị thô của env CELERY_BROKER_URL hơn conf,
+    # nên env phải luôn khớp URL hiệu lực thì conf.broker_url mới cập nhật đúng.
+    if os.environ.get('CELERY_BROKER_URL') != url:
+        os.environ['CELERY_BROKER_URL'] = url
+
+
 def _broker_url_from_env() -> str:
     raw = os.environ.get('CELERY_BROKER_URL', '')
     explicit = raw.strip()
@@ -27,10 +34,7 @@ def _broker_url_from_env() -> str:
         host = os.environ.get('REDIS_HOST', 'localhost')
         port = os.environ.get('REDIS_PORT', '6379')
         url = f'redis://{host}:{port}/0'
-    # Celery ưu tiên giá trị thô của env CELERY_BROKER_URL (kể cả khoảng trắng),
-    # nên chuẩn hoá lại để conf.broker_url khớp URL đã fallback/strip.
-    if raw != url:
-        os.environ['CELERY_BROKER_URL'] = url
+    _sync_broker_env(url)
     return url
 
 
@@ -72,8 +76,10 @@ celery_app.conf.update(
 def init_celery(app):
     global _flask_app
     _flask_app = app
+    broker_url = app.config['CELERY_BROKER_URL']
+    _sync_broker_env(broker_url)
     celery_app.conf.update(
-        broker_url=app.config['CELERY_BROKER_URL'],
+        broker_url=broker_url,
         task_always_eager=app.config['CELERY_TASK_ALWAYS_EAGER'],
         task_eager_propagates=app.config['CELERY_TASK_EAGER_PROPAGATES'],
     )
