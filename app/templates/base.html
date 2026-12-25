@@ -39,10 +39,13 @@
         </ul>
         <ul class="navbar-nav ms-auto align-items-lg-center gap-2">
           {% if current_user.is_authenticated %}
+            {% set avatar_url = current_user.avatar or url_for('static', filename='images/default-avatar.svg') %}
             <li class="nav-item">
-              <span class="navbar-text text-light">
-                Xin chào, <strong>{{ current_user.full_name }}</strong>
-                <span class="badge bg-info text-dark ms-1">{{ current_user.role.name }}</span>
+              <span class="navbar-text text-light d-inline-flex align-items-center">
+                <img src="{{ avatar_url }}" alt="Ảnh đại diện" width="32" height="32"
+                     class="rounded-circle me-2" style="object-fit: cover;">
+                Xin chào, <strong class="ms-1">{{ current_user.full_name }}</strong>
+                <span class="badge bg-info text-dark ms-2">{{ current_user.role.name }}</span>
               </span>
             </li>
             <li class="nav-item">

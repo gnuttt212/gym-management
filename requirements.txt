@@ -9,6 +9,7 @@ SQLAlchemy>=2.0.36
 marshmallow==3.21.3
 redis==5.0.7
 celery==5.5.3
+cloudinary==1.49.0
 PyMySQL==1.1.1
 cryptography==42.0.8
 python-dotenv==1.0.1

@@ -50,6 +50,10 @@ class Config:
     REDIS_HOST = os.environ.get("REDIS_HOST", "localhost")
     REDIS_PORT = int(os.environ.get("REDIS_PORT", "6379"))
 
+    CLOUDINARY_CLOUD_NAME = os.environ.get("CLOUDINARY_CLOUD_NAME", "").strip()
+    CLOUDINARY_API_KEY = os.environ.get("CLOUDINARY_API_KEY", "").strip()
+    CLOUDINARY_API_SECRET = os.environ.get("CLOUDINARY_API_SECRET", "").strip()
+
     CELERY_BROKER_URL = (
         os.environ.get("CELERY_BROKER_URL", "").strip()
         or f"redis://{REDIS_HOST}:{REDIS_PORT}/0"
