@@ -126,3 +126,37 @@ def save_exercise():
     else:
         flash('Đã cập nhật bài tập.', 'success')
     return redirect(url_for('exercise.manage_exercises'))
+
+
+@exercise_bp.route('/admin/exercises/<int:exercise_id>/delete', methods=['POST'])
+@role_required(UserRoleEnum.ADMIN)
+def delete_exercise(exercise_id: int):
+    try:
+        with db_transaction():
+            exercise = Exercise.get_by_id(exercise_id)
+            if exercise is None:
+                abort(404)
+
+            if WorkoutDetail.is_used_in_plans(exercise_id):
+                Exercise.deactivate(exercise_id)
+                was_deleted = False
+            elif Exercise.delete(exercise_id):
+                was_deleted = True
+            else:
+                Exercise.deactivate(exercise_id)
+                was_deleted = False
+    except IntegrityError:
+        flash(
+            'Không thể xóa bài tập vì vừa có kế hoạch tập sử dụng. Vui lòng thử lại.',
+            'danger',
+        )
+        return redirect(url_for('exercise.manage_exercises'))
+
+    if was_deleted:
+        flash('Đã xóa bài tập khỏi danh mục.', 'success')
+    else:
+        flash(
+            'Bài tập đã từng được sử dụng nên chuyển sang trạng thái Ngừng áp dụng.',
+            'success',
+        )
+    return redirect(url_for('exercise.manage_exercises'))

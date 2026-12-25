@@ -9,6 +9,7 @@
   const cancelBtn = document.getElementById('cancel-edit-btn');
   const tableBody = document.getElementById('exercises-table-body');
   const messageBox = document.getElementById('exercises-message');
+  const deleteForm = document.getElementById('exercise-delete-form');
 
   if (!form || !tableBody || !messageBox) {
     return;
@@ -114,12 +115,27 @@
       actionCell.className = 'text-end text-nowrap';
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
-      editBtn.className = 'btn btn-outline-primary btn-sm';
+      editBtn.className = 'btn btn-outline-primary btn-sm me-1';
       editBtn.textContent = 'Sửa';
       editBtn.addEventListener('click', function () {
         enterEditMode(exercise);
       });
       actionCell.appendChild(editBtn);
+
+      const deleteBtn = document.createElement('button');
+      deleteBtn.type = 'button';
+      deleteBtn.className = 'btn btn-outline-danger btn-sm';
+      deleteBtn.textContent = 'Xóa';
+      deleteBtn.addEventListener('click', function () {
+        if (!deleteForm) {
+          return;
+        }
+        if (window.confirm('Bạn có chắc muốn xóa bài tập này?')) {
+          deleteForm.action = '/admin/exercises/' + exercise.id + '/delete';
+          deleteForm.submit();
+        }
+      });
+      actionCell.appendChild(deleteBtn);
       row.appendChild(actionCell);
 
       fragment.appendChild(row);
