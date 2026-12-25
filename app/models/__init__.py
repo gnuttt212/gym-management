@@ -1,5 +1,4 @@
 from app.models.base import BaseModel
-from app.models.job_queue import JobQueue
 from app.models.notification import Notification
 from app.models.package import Invoice, Package, Subscription
 from app.models.setting import Setting
@@ -10,7 +9,6 @@ __all__ = [
     'BaseModel',
     'Exercise',
     'Invoice',
-    'JobQueue',
     'Notification',
     'Package',
     'Setting',
