@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from app.models.package import Package
 from app.models.setting import MAX_WORKOUT_DAYS_KEY, Setting
 from app.models.user import UserRoleEnum
+from app.models.workout import Exercise
 from app.utils import to_decimal
 from app.utils.db import db_transaction
 from app.utils.decorators import role_required
@@ -77,11 +78,18 @@ def _render_packages_page(
 @admin_bp.route('/')
 @role_required(UserRoleEnum.ADMIN)
 def index():
-    return (
-        render_template(
-            'errors/placeholder.html', title='Quản trị hệ thống'
-        ),
-        501,
+    packages = Package.get_all_packages()
+    exercises = Exercise.get_all()
+    active_package_count = sum(1 for p in packages if p.is_active)
+    active_exercise_count = sum(1 for ex in exercises if ex.is_active)
+    max_workout_days = Setting.get_max_workout_days()
+    return render_template(
+        'admin/index.html',
+        max_workout_days=max_workout_days,
+        packages=packages,
+        exercises=exercises,
+        active_package_count=active_package_count,
+        active_exercise_count=active_exercise_count,
     )
 
 
