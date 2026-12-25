@@ -24,7 +24,7 @@
             {% if role_name == 'ADMIN' %}
               <li class="nav-item"><a class="nav-link" href="{{ url_for('admin.index') }}">Quản trị</a></li>
               <li class="nav-item"><a class="nav-link" href="{{ url_for('admin.settings') }}">Cấu hình</a></li>
-              <li class="nav-item"><a class="nav-link" href="{{ url_for('package.index') }}">Gói tập</a></li>
+              <li class="nav-item"><a class="nav-link" href="{{ url_for('admin.packages') }}">Gói tập</a></li>
               <li class="nav-item"><a class="nav-link" href="{{ url_for('exercise.manage_exercises') }}">Bài tập</a></li>
               <li class="nav-item"><a class="nav-link" href="{{ url_for('report.revenue') }}">Báo cáo doanh thu</a></li>
             {% elif role_name in ('RECEPTIONIST', 'CASHIER') %}
