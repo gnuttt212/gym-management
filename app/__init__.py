@@ -63,6 +63,7 @@ def create_app(config_name: str | None = None) -> Flask:
     from .controllers.exercise_bp import exercise_bp
     from .controllers.main_bp import main_bp
     from .controllers.package_bp import package_bp
+    from .controllers.payment_bp import payment_bp
     from .controllers.report_bp import report_bp
     from .controllers.workout_bp import workout_bp
     from .errors import register_error_handlers
@@ -72,6 +73,7 @@ def create_app(config_name: str | None = None) -> Flask:
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(package_bp)
+    app.register_blueprint(payment_bp)
     app.register_blueprint(counter_bp)
     app.register_blueprint(workout_bp)
     app.register_blueprint(exercise_bp)
