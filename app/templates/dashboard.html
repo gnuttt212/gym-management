@@ -31,8 +31,9 @@
   <div class="card-body p-4">
     <h5 class="fw-bold mb-3">Khối Quản trị hệ thống</h5>
     <div class="d-flex flex-wrap gap-2">
-      <a href="{{ url_for('admin.index') }}" class="btn btn-outline-primary">Quản trị người dùng</a>
-      <a href="{{ url_for('package.index') }}" class="btn btn-outline-primary">Quản lý gói tập</a>
+      <a href="{{ url_for('admin.index') }}" class="btn btn-outline-primary">Trung tâm quản trị</a>
+      <a href="{{ url_for('admin.settings') }}" class="btn btn-outline-primary">Cấu hình</a>
+      <a href="{{ url_for('admin.packages') }}" class="btn btn-outline-primary">Quản lý gói tập</a>
       <a href="{{ url_for('exercise.manage_exercises') }}" class="btn btn-outline-primary">Quản lý bài tập</a>
       <a href="{{ url_for('report.revenue') }}" class="btn btn-outline-primary">Báo cáo doanh thu</a>
     </div>
