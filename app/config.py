@@ -36,6 +36,8 @@ class Config:
     PAYMENT_SECRET_KEY = (
         os.environ.get("PAYMENT_SECRET_KEY", "").strip() or SECRET_KEY
     )
+    STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "").strip()
+    STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "").strip()
 
     MAIL_BACKEND = (
         os.environ.get("MAIL_BACKEND", "").strip().lower() or "console"
