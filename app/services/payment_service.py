@@ -2,7 +2,7 @@
 
 import logging
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 import stripe
@@ -63,6 +63,7 @@ def create_checkout_session(
     success_url: str,
     cancel_url: str,
     secret_key: str,
+    flow: str = "new_purchase",
 ) -> str:
     """Tạo Stripe Checkout Session và trả về URL thanh toán."""
     if not secret_key or not secret_key.strip():
@@ -89,7 +90,7 @@ def create_checkout_session(
             metadata={
                 "user_id": str(user_id),
                 "package_id": str(package.id),
-                "flow": "new_purchase",
+                "flow": flow,
             },
             success_url=success_url,
             cancel_url=cancel_url,
@@ -138,7 +139,7 @@ def fulfill_checkout_session(session_obj: dict) -> FulfillmentResult:
     payment_status = session.get("payment_status")
     flow = metadata.get("flow")
 
-    if payment_status != "paid" or flow != "new_purchase":
+    if payment_status != "paid" or flow not in ("new_purchase", "renewal"):
         logger.warning(
             "Bỏ qua checkout session %s (payment_status=%s, flow=%s)",
             session.get("id"),
@@ -191,27 +192,48 @@ def fulfill_checkout_session(session_obj: dict) -> FulfillmentResult:
         )
         return FulfillmentResult(status="permanent_error")
 
-    existing_valid = Subscription.get_latest_valid_by_member(user_id)
-    existing_trainer_id = None
-    if existing_valid is not None:
-        existing_trainer_id = existing_valid.trainer_id
-        logger.warning(
-            "User %s đã có gói hợp lệ (%s) nhưng thanh toán thêm session "
-            "%s; vẫn ghi nhận giao dịch mới",
-            user_id,
-            existing_valid.id,
-            transaction_ref,
-        )
-    subscription_status = (
-        Subscription.ACTIVE
-        if existing_trainer_id is not None
-        else Subscription.PENDING_ASSIGNMENT
-    )
-    start_date = date.today()
-    end_date = start_date + relativedelta(months=package.duration_months)
-
     try:
         with db_transaction():
+            today = date.today()
+            existing_valid = Subscription.get_latest_valid_by_member(
+                user_id, for_update=(flow == "renewal")
+            )
+            if flow == "renewal":
+                if existing_valid is not None:
+                    start_date = existing_valid.end_date + timedelta(days=1)
+                    end_date = existing_valid.end_date + relativedelta(
+                        months=package.duration_months
+                    )
+                    assigned_trainer_id = existing_valid.trainer_id
+                else:
+                    start_date = today
+                    end_date = start_date + relativedelta(
+                        months=package.duration_months
+                    )
+                    assigned_trainer_id = None
+            else:
+                start_date = today
+                end_date = start_date + relativedelta(
+                    months=package.duration_months
+                )
+                assigned_trainer_id = (
+                    existing_valid.trainer_id
+                    if existing_valid is not None
+                    else None
+                )
+                if existing_valid is not None:
+                    logger.warning(
+                        "User %s đã có gói hợp lệ (%s) nhưng thanh toán thêm "
+                        "session %s; vẫn ghi nhận giao dịch mới",
+                        user_id,
+                        existing_valid.id,
+                        transaction_ref,
+                    )
+            subscription_status = (
+                Subscription.ACTIVE
+                if assigned_trainer_id is not None
+                else Subscription.PENDING_ASSIGNMENT
+            )
             User.activate_member_role(user_id)
             subscription = Subscription.create_subscription(
                 user_id=user_id,
@@ -219,7 +241,7 @@ def fulfill_checkout_session(session_obj: dict) -> FulfillmentResult:
                 start_date=start_date,
                 end_date=end_date,
                 status=subscription_status,
-                trainer_id=existing_trainer_id,
+                trainer_id=assigned_trainer_id,
             )
             # Tin amount_total của Stripe để khớp tiền kể cả khi Admin đổi giá.
             invoice = Invoice.create_invoice(
@@ -236,16 +258,27 @@ def fulfill_checkout_session(session_obj: dict) -> FulfillmentResult:
                     "currency": session.get("currency"),
                 },
             )
+            if flow == "renewal":
+                notification_title = "Gia hạn gói tập thành công"
+                notification_content = (
+                    f"Bạn đã gia hạn thành công gói {package.name} "
+                    f"với số tiền {amount_total} VND. "
+                    f"Thời hạn mới đến {end_date:%d/%m/%Y}. "
+                    f"Mã giao dịch: {transaction_ref}."
+                )
+            else:
+                notification_title = "Thanh toán gói tập thành công"
+                notification_content = (
+                    f"Bạn đã thanh toán thành công gói {package.name} "
+                    f"với số tiền {amount_total} VND. "
+                    f"Mã giao dịch: {transaction_ref}."
+                )
             notification = Notification.create_notification(
                 user_id=user_id,
                 channel="EMAIL",
                 notif_type="PAYMENT_SUCCESS",
-                title="Thanh toán gói tập thành công",
-                content=(
-                    f"Bạn đã thanh toán thành công gói {package.name} "
-                    f"với số tiền {amount_total} VND. "
-                    f"Mã giao dịch: {transaction_ref}."
-                ),
+                title=notification_title,
+                content=notification_content,
                 meta_data={
                     "subscription_id": subscription.id,
                     "invoice_id": invoice.id,
@@ -270,7 +303,7 @@ def fulfill_checkout_session(session_obj: dict) -> FulfillmentResult:
         subscription_id,
         invoice_id,
     )
-    if existing_trainer_id is None:
+    if assigned_trainer_id is None:
         dispatch_task(assign_trainer_task, subscription_id)
     return FulfillmentResult(
         status="success",

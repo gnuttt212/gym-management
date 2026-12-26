@@ -25,22 +25,61 @@ logger = logging.getLogger(__name__)
 @package_bp.route('/')
 def index():
     packages = Package.get_active_packages()
+    current_subscription = None
     has_active_subscription = False
+    has_purchase_history = False
     can_purchase = False
     if current_user.is_authenticated and current_user.role in (
         UserRoleEnum.CUSTOMER,
         UserRoleEnum.MEMBER,
     ):
-        has_active_subscription = Subscription.has_active_subscription(
+        current_subscription = Subscription.get_latest_valid_by_member(
             current_user.id
+        )
+        has_active_subscription = current_subscription is not None
+        has_purchase_history = (
+            has_active_subscription
+            or Subscription.has_any_by_member(current_user.id)
         )
         can_purchase = not has_active_subscription
     return render_template(
         'packages/index.html',
         packages=packages,
+        current_subscription=current_subscription,
         can_purchase=can_purchase,
         has_active_subscription=has_active_subscription,
+        has_purchase_history=has_purchase_history,
     )
+
+
+def _start_checkout(package, flow: str):
+    # Nối trực tiếp để giữ literal {CHECKOUT_SESSION_ID} cho Stripe thay thế.
+    success_url = (
+        url_for('package.payment_success', _external=True)
+        + '?session_id={CHECKOUT_SESSION_ID}'
+    )
+    cancel_url = url_for('package.payment_cancel', _external=True)
+    try:
+        checkout_url = payment_service.create_checkout_session(
+            user_id=current_user.id,
+            customer_email=current_user.email,
+            package=package,
+            success_url=success_url,
+            cancel_url=cancel_url,
+            secret_key=current_app.config.get('STRIPE_SECRET_KEY', ''),
+            flow=flow,
+        )
+    except (
+        payment_service.PaymentConfigError,
+        payment_service.PaymentGatewayError,
+    ) as exc:
+        logger.warning('Không thể tạo phiên thanh toán Stripe: %s', exc)
+        flash(
+            'Không thể khởi tạo thanh toán trực tuyến. Vui lòng thử lại sau.',
+            'danger',
+        )
+        return redirect(url_for('package.index'))
+    return redirect(checkout_url)
 
 
 @package_bp.route('/<int:package_id>/checkout', methods=['POST'])
@@ -59,33 +98,34 @@ def checkout(package_id):
             'warning',
         )
         return redirect(url_for('package.index'))
+    return _start_checkout(package, 'new_purchase')
 
-    # Nối trực tiếp để giữ literal {CHECKOUT_SESSION_ID} cho Stripe thay thế.
-    success_url = (
-        url_for('package.payment_success', _external=True)
-        + '?session_id={CHECKOUT_SESSION_ID}'
-    )
-    cancel_url = url_for('package.payment_cancel', _external=True)
-    try:
-        checkout_url = payment_service.create_checkout_session(
-            user_id=current_user.id,
-            customer_email=current_user.email,
-            package=package,
-            success_url=success_url,
-            cancel_url=cancel_url,
-            secret_key=current_app.config.get('STRIPE_SECRET_KEY', ''),
-        )
-    except (
-        payment_service.PaymentConfigError,
-        payment_service.PaymentGatewayError,
-    ) as exc:
-        logger.warning('Không thể tạo phiên thanh toán Stripe: %s', exc)
+
+@package_bp.route('/<int:package_id>/renew', methods=['POST'])
+@role_required(UserRoleEnum.CUSTOMER, UserRoleEnum.MEMBER)
+def renew(package_id):
+    package = Package.get_by_id(package_id)
+    if package is None or not package.is_active:
         flash(
-            'Không thể khởi tạo thanh toán trực tuyến. Vui lòng thử lại sau.',
-            'danger',
+            'Gói tập không tồn tại hoặc đã ngừng kinh doanh.',
+            'warning',
         )
         return redirect(url_for('package.index'))
-    return redirect(checkout_url)
+    current_subscription = Subscription.get_latest_valid_by_member(
+        current_user.id
+    )
+    if current_subscription is None and not Subscription.has_any_by_member(
+        current_user.id
+    ):
+        flash('Bạn chưa có gói tập để gia hạn.', 'warning')
+        return redirect(url_for('package.index'))
+    if (
+        current_subscription is not None
+        and current_subscription.package_id != package.id
+    ):
+        flash('Chỉ có thể gia hạn gói tập hiện tại.', 'warning')
+        return redirect(url_for('package.index'))
+    return _start_checkout(package, 'renewal')
 
 
 @package_bp.route('/payment/webhook', methods=['POST'])

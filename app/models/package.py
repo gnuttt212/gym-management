@@ -157,7 +157,9 @@ class Subscription(BaseModel):
         return db.session.execute(stmt).scalar_one_or_none()
 
     @classmethod
-    def get_latest_valid_by_member(cls, member_id: int) -> Subscription | None:
+    def get_latest_valid_by_member(
+        cls, member_id: int, for_update: bool = False
+    ) -> Subscription | None:
         stmt = (
             select(cls)
             .where(
@@ -169,7 +171,14 @@ class Subscription(BaseModel):
             .order_by(cls.end_date.desc(), cls.id.desc())
             .limit(1)
         )
+        if for_update:
+            stmt = stmt.with_for_update()
         return db.session.scalars(stmt).first()
+
+    @classmethod
+    def has_any_by_member(cls, member_id: int) -> bool:
+        stmt = select(cls.id).where(cls.user_id == member_id).limit(1)
+        return db.session.execute(stmt).first() is not None
 
     @classmethod
     def has_active_subscription(cls, member_id: int) -> bool:
