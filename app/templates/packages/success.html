@@ -10,7 +10,7 @@
       <p class="text-muted mb-4">
         Hệ thống sẽ tự động cập nhật khi Stripe gửi xác nhận thanh toán. Vui lòng tải lại trang sau ít giây.
       </p>
-      <a href="{{ url_for('payment.success', session_id=session_id) }}" class="btn btn-primary fw-semibold">
+      <a href="{{ url_for('package.payment_success', session_id=session_id) }}" class="btn btn-primary fw-semibold">
         Tải lại
       </a>
     </div>
@@ -71,7 +71,7 @@
 
       <div class="d-flex flex-wrap gap-2">
         {% if subscription.status == 'PENDING_ASSIGNMENT' %}
-          <a href="{{ url_for('payment.success', session_id=invoice.transaction_ref) }}"
+          <a href="{{ url_for('package.payment_success', session_id=invoice.transaction_ref) }}"
              class="btn btn-outline-primary">Tải lại</a>
         {% endif %}
         <a href="{{ url_for('main.index') }}" class="btn btn-primary">Về trang chủ</a>

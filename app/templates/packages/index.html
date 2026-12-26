@@ -35,7 +35,7 @@
           </div>
           <div class="mt-auto">
             {% if can_purchase %}
-              <form method="POST" action="{{ url_for('payment.checkout', package_id=package.id) }}" class="d-grid">
+              <form method="POST" action="{{ url_for('package.checkout', package_id=package.id) }}" class="d-grid">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="btn btn-primary fw-semibold">Mua gói</button>
               </form>
