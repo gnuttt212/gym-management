@@ -386,6 +386,13 @@ class Invoice(BaseModel):
         return db.session.execute(stmt).first() is not None
 
     @classmethod
+    def get_by_transaction_ref(cls, ref: str | None) -> Invoice | None:
+        if not isinstance(ref, str) or not ref.strip():
+            return None
+        stmt = select(cls).where(cls.transaction_ref == ref.strip()).limit(1)
+        return db.session.scalars(stmt).first()
+
+    @classmethod
     def get_by_member(cls, member_id: int) -> list[Invoice]:
         stmt = (
             select(cls)

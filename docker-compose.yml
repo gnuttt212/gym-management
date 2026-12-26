@@ -63,6 +63,16 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
+  stripe-listen:
+    image: stripe/stripe-cli:latest
+    command: listen --api-key ${STRIPE_SECRET_KEY} --events checkout.session.completed,checkout.session.expired,checkout.session.async_payment_failed --forward-to http://web:5000/packages/payment/webhook
+    env_file:
+      - .env
+    depends_on:
+      - web
+    profiles:
+      - stripe
+
   mysql:
     image: mysql:8.0
     ports:

@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% block title %}Kết quả thanh toán{% endblock %}
+
+{% block content %}
+{% if invoice is none %}
+  <div class="card shadow-sm border-0">
+    <div class="card-body p-4 text-center">
+      <div class="spinner-border text-primary mb-3" role="status" aria-hidden="true"></div>
+      <h4 class="fw-bold">Đang xác nhận thanh toán từ Stripe...</h4>
+      <p class="text-muted mb-4">
+        Hệ thống sẽ tự động cập nhật khi Stripe gửi xác nhận thanh toán. Vui lòng tải lại trang sau ít giây.
+      </p>
+      <a href="{{ url_for('package.payment_success', session_id=session_id) }}" class="btn btn-primary fw-semibold">
+        Tải lại
+      </a>
+    </div>
+  </div>
+{% else %}
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="fw-bold mb-0">Thanh toán thành công</h3>
+  </div>
+
+  <div class="card shadow-sm border-0">
+    <div class="card-body p-4">
+      <div class="table-responsive">
+        <table class="table align-middle mb-4">
+          <tbody>
+            <tr>
+              <th class="text-muted fw-normal">Mã giao dịch</th>
+              <td class="fw-semibold">{{ invoice.transaction_ref }}</td>
+            </tr>
+            <tr>
+              <th class="text-muted fw-normal">Gói tập</th>
+              <td>{{ subscription.package.name }}</td>
+            </tr>
+            <tr>
+              <th class="text-muted fw-normal">Số tiền</th>
+              <td class="fw-semibold">
+                {{ '{:,.0f}'.format(invoice.amount).replace(',', '.') }} đ
+              </td>
+            </tr>
+            <tr>
+              <th class="text-muted fw-normal">Thời hạn</th>
+              <td>
+                {{ subscription.start_date.strftime('%d/%m/%Y') }}
+                -
+                {{ subscription.end_date.strftime('%d/%m/%Y') }}
+              </td>
+            </tr>
+            <tr>
+              <th class="text-muted fw-normal">Trạng thái</th>
+              <td>
+                {% if subscription.status == 'PENDING_ASSIGNMENT' %}
+                  <span class="badge bg-warning text-dark">Chờ phân công HLV</span>
+                {% elif subscription.status == 'ACTIVE' %}
+                  <span class="badge bg-success">Đang hoạt động</span>
+                {% else %}
+                  <span class="badge bg-secondary">{{ subscription.status }}</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% if subscription.trainer and subscription.trainer.user %}
+              <tr>
+                <th class="text-muted fw-normal">Huấn luyện viên</th>
+                <td>{{ subscription.trainer.user.full_name }}</td>
+              </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2">
+        {% if subscription.status == 'PENDING_ASSIGNMENT' %}
+          <a href="{{ url_for('package.payment_success', session_id=invoice.transaction_ref) }}"
+             class="btn btn-outline-primary">Tải lại</a>
+        {% endif %}
+        <a href="{{ url_for('main.index') }}" class="btn btn-primary">Về trang chủ</a>
+        <a href="{{ url_for('package.index') }}" class="btn btn-outline-secondary">Xem gói tập</a>
+      </div>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}
