@@ -72,6 +72,8 @@ def create_checkout_session(
     try:
         session = stripe.checkout.Session.create(
             mode="payment",
+            # Chỉ nhận thẻ để webhook completed luôn có payment_status='paid'.
+            payment_method_types=["card"],
             customer_email=customer_email,
             line_items=[
                 {
