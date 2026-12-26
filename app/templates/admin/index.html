@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% block title %}Trung tâm quản trị{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <h3 class="fw-bold mb-1">Trung tâm quản trị</h3>
+  <p class="text-muted mb-0">Cấu hình và quản lý danh mục nền cho hệ thống phòng tập.</p>
+</div>
+
+<div class="row g-4">
+  <div class="col-md-4">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body p-4 d-flex flex-column">
+        <h5 class="card-title fw-bold">Giới hạn ngày tập</h5>
+        <p class="text-muted flex-grow-1 mb-3">
+          Giới hạn hiện tại: <strong>{{ max_workout_days }} ngày/tuần</strong>
+        </p>
+        <a href="{{ url_for('admin.settings') }}" class="btn btn-primary align-self-start">
+          Cấu hình ngay
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-4">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body p-4 d-flex flex-column">
+        <h5 class="card-title fw-bold">Gói tập</h5>
+        <p class="text-muted flex-grow-1 mb-3">
+          <strong>{{ active_package_count }}/{{ packages|length }} gói đang áp dụng</strong>
+        </p>
+        <a href="{{ url_for('admin.packages') }}" class="btn btn-primary align-self-start">
+          Quản lý gói tập
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-4">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body p-4 d-flex flex-column">
+        <h5 class="card-title fw-bold">Bài tập</h5>
+        <p class="text-muted flex-grow-1 mb-3">
+          <strong>{{ active_exercise_count }}/{{ exercises|length }} bài tập đang áp dụng</strong>
+        </p>
+        <a href="{{ url_for('exercise.manage_exercises') }}" class="btn btn-primary align-self-start">
+          Quản lý bài tập
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

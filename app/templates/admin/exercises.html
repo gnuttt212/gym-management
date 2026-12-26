@@ -1,0 +1,106 @@
+{% extends 'base.html' %}
+{% block title %}Quản lý bài tập{% endblock %}
+
+{% block content %}
+{% set is_editing = form_data.get('exercise_id', '') != '' %}
+{% set form_has_data = is_editing or form_data.get('name', '') or form_data.get('muscle_group', '') or form_data.get('description', '') %}
+<h3 class="page-heading fw-bold mb-3">Quản lý bài tập</h3>
+
+<div class="card shadow-sm border-0">
+  <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+    <h5 class="card-title fw-bold mb-0">Danh mục bài tập</h5>
+    <button type="button" id="add-exercise-btn"
+            class="btn btn-outline-secondary btn-sm px-3">+ Thêm mới</button>
+  </div>
+  <div class="card-body p-4">
+    <div id="exercises-message" class="mb-3 d-none" role="alert"></div>
+    <noscript>
+      <div class="alert alert-warning">
+        Danh sách bài tập cần bật JavaScript để tải dữ liệu.
+      </div>
+    </noscript>
+    <div class="table-responsive">
+      <table class="table table-bordered align-middle mb-0 exercise-table">
+        <thead>
+          <tr>
+            <th class="text-center" style="width: 70px;">STT</th>
+            <th>Tên bài tập</th>
+            <th>Nhóm cơ</th>
+            <th class="text-center" style="width: 170px;">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody id="exercises-table-body">
+          <tr>
+            <td colspan="4" class="text-center text-muted py-4">Đang tải danh sách bài tập...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="exercise-modal" tabindex="-1"
+     aria-labelledby="exercise-form-title" aria-hidden="true"
+     data-auto-open="{{ 'true' if form_has_data else 'false' }}">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <form id="exercise-form" method="POST" action="{{ url_for('exercise.save_exercise') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" id="exercise_id" name="exercise_id"
+               value="{{ form_data.get('exercise_id', '') }}">
+
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="exercise-form-title">
+            {% if is_editing %}Sửa bài tập{% else %}Thêm bài tập{% endif %}
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"
+                  aria-label="Đóng"></button>
+        </div>
+
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label for="name" class="form-label">Tên bài tập</label>
+              <input type="text" id="name" name="name" class="form-control"
+                     maxlength="100" required value="{{ form_data.get('name', '') }}">
+            </div>
+            <div class="col-md-6">
+              <label for="muscle_group" class="form-label">Nhóm cơ</label>
+              <input type="text" id="muscle_group" name="muscle_group" class="form-control"
+                     maxlength="100" value="{{ form_data.get('muscle_group', '') }}">
+            </div>
+            <div class="col-12">
+              <label for="description" class="form-label">Mô tả</label>
+              <textarea id="description" name="description" class="form-control"
+                        rows="3">{{ form_data.get('description', '') }}</textarea>
+            </div>
+            <div class="col-12">
+              <div class="form-check">
+                <input type="checkbox" id="is_active" name="is_active" value="on"
+                       class="form-check-input"
+                       {% if form_data.get('is_active') %}checked{% endif %}
+                       {% if not is_editing %}disabled{% endif %}>
+                <label for="is_active" class="form-check-label">Đang áp dụng</label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="cancel-edit-btn" class="btn btn-outline-secondary"
+                  data-bs-dismiss="modal">Hủy</button>
+          <button type="submit" class="btn btn-primary fw-semibold">Lưu bài tập</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<form id="exercise-delete-form" method="POST" action="" class="d-none">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/exercises.js') }}" defer></script>
+{% endblock %}
