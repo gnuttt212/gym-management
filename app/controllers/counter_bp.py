@@ -3,6 +3,7 @@ from datetime import date
 from dateutil.relativedelta import relativedelta
 from flask import (
     Blueprint,
+    abort,
     flash,
     redirect,
     render_template,
@@ -12,7 +13,7 @@ from flask import (
 from flask_login import current_user
 from sqlalchemy.exc import IntegrityError
 
-from app.models import Package, Subscription, User, UserRoleEnum
+from app.models import Invoice, Package, Subscription, User, UserRoleEnum
 from app.services import counter_service
 from app.utils.db import db_transaction
 from app.utils.decorators import role_required
@@ -98,9 +99,23 @@ def _receptionist_context(q, customer_id, form_data=None) -> dict:
 @role_required(UserRoleEnum.RECEPTIONIST, UserRoleEnum.CASHIER)
 def index():
     if current_user.role == UserRoleEnum.CASHIER:
-        return (
-            render_template('errors/placeholder.html', title='Quầy giao dịch'),
-            501,
+        active_tab = (
+            'paid' if request.args.get('tab') == 'paid' else 'pending'
+        )
+        q = request.args.get('q', '').strip()
+        if active_tab == 'paid':
+            invoices = Invoice.search_invoices(q, 'PAID', None, None)
+            subscriptions = []
+        else:
+            subscriptions = Subscription.get_pending_payment_list(q)
+            invoices = []
+        return render_template(
+            'counter/cashier.html',
+            active_tab=active_tab,
+            search_query=q,
+            subscriptions=subscriptions,
+            invoices=invoices,
+            pending_code=Subscription.get_pending_code,
         )
     q = request.args.get('q', '').strip()
     customer_id = request.args.get('customer_id', '')
@@ -206,3 +221,73 @@ def create_request():
             'warning',
         )
     return redirect(url_for('counter.index'))
+
+
+def _redirect_to_pending(q):
+    params = {'tab': 'pending'}
+    if q:
+        params['q'] = q
+    return redirect(url_for('counter.index', **params))
+
+
+@counter_bp.route(
+    '/requests/<int:subscription_id>/confirm', methods=['POST']
+)
+@role_required(UserRoleEnum.CASHIER)
+def confirm_payment(subscription_id):
+    payment_method = request.form.get('payment_method', '').strip()
+    q = request.form.get('q', '').strip()
+    result = counter_service.confirm_payment(subscription_id, payment_method)
+    if result.status == 'success':
+        status_label = (
+            'Chờ phân công HLV'
+            if result.subscription_status == Subscription.PENDING_ASSIGNMENT
+            else 'Đang hoạt động'
+        )
+        flash(
+            f'Đã xác nhận thanh toán cho {result.customer_name} - '
+            f'{result.package_name}. Trạng thái gói: {status_label}.',
+            'success',
+        )
+    elif result.status == 'already_processed':
+        flash(
+            'Yêu cầu đã được xử lý hoặc không còn chờ thanh toán.',
+            'warning',
+        )
+    elif result.status == 'invalid_payment_method':
+        flash('Phương thức thanh toán không hợp lệ.', 'danger')
+    elif result.status == 'customer_locked':
+        flash(
+            'Tài khoản khách hàng đang bị khóa, không thể xác nhận '
+            'thanh toán.',
+            'danger',
+        )
+    elif result.status == 'invalid_customer_role':
+        flash(
+            'Khách hàng không hợp lệ để xác nhận thanh toán.',
+            'danger',
+        )
+    elif result.status == 'package_not_found':
+        flash('Không tìm thấy gói tập của yêu cầu.', 'danger')
+    elif result.status == 'not_found':
+        abort(404)
+    return _redirect_to_pending(q)
+
+
+@counter_bp.route(
+    '/requests/<int:subscription_id>/cancel', methods=['POST']
+)
+@role_required(UserRoleEnum.CASHIER)
+def cancel_request(subscription_id):
+    q = request.form.get('q', '').strip()
+    status = counter_service.cancel_payment(subscription_id)
+    if status == 'cancelled':
+        flash('Đã hủy yêu cầu thanh toán.', 'success')
+    elif status == 'not_pending':
+        flash(
+            'Yêu cầu đã được xử lý hoặc không còn chờ thanh toán.',
+            'warning',
+        )
+    elif status == 'not_found':
+        abort(404)
+    return _redirect_to_pending(q)
