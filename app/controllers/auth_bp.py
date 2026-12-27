@@ -19,6 +19,12 @@ from app.utils.validation import validate_registration
 
 auth_bp = Blueprint('auth', __name__, url_prefix='/auth')
 
+GENERIC_LOGIN_ERROR = 'Email hoặc mật khẩu không chính xác.'
+LOCKED_ACCOUNT_ERROR = (
+    'Tài khoản của bạn đã bị khóa. Vui lòng liên hệ Quản trị viên.'
+)
+
+
 def _redirect_by_role(user: User):
     role_routes = {
         UserRoleEnum.ADMIN: 'main.index',
