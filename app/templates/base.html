@@ -47,13 +47,16 @@
                href="{{ url_for('report.revenue') }}">Báo cáo doanh thu</a>
             <a class="sidebar-link{% if request.path == url_for('admin.settings') %} active{% endif %}"
                href="{{ url_for('admin.settings') }}">Cài đặt</a>
-          {% elif role_name in ('RECEPTIONIST', 'CASHIER') %}
+          {% elif role_name == 'RECEPTIONIST' %}
             <a class="sidebar-link{% if request.path == url_for('main.index') %} active{% endif %}"
                href="{{ url_for('main.index') }}">Tổng quan</a>
-            <a class="sidebar-link{% if request.path == url_for('package.index') %} active{% endif %}"
-               href="{{ url_for('package.index') }}">Gói tập</a>
             <a class="sidebar-link{% if request.path == url_for('counter.index') %} active{% endif %}"
-               href="{{ url_for('counter.index') }}">Quầy giao dịch</a>
+               href="{{ url_for('counter.index') }}">Đăng ký tại quầy</a>
+          {% elif role_name == 'CASHIER' %}
+            <a class="sidebar-link{% if request.path == url_for('main.index') %} active{% endif %}"
+               href="{{ url_for('main.index') }}">Tổng quan</a>
+            <a class="sidebar-link{% if request.path == url_for('counter.index') %} active{% endif %}"
+               href="{{ url_for('counter.index') }}">Thu tiền tại quầy</a>
           {% elif role_name == 'TRAINER' %}
             <a class="sidebar-link{% if request.path == url_for('main.index') %} active{% endif %}"
                href="{{ url_for('main.index') }}">Tổng quan</a>

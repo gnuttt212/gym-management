@@ -13,6 +13,7 @@ from sqlalchemy import (
     Integer,
     String,
     func,
+    or_,
     select,
 )
 from sqlalchemy.orm import relationship
@@ -20,6 +21,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.extensions import db, login_manager
 from app.models.base import BaseModel
+from app.utils.search import escape_like
 
 
 class UserRoleEnum(RoleEnum):
@@ -70,8 +72,33 @@ class User(UserMixin, BaseModel):
         return self.status == "ACTIVE"
 
     @classmethod
-    def get_by_id(cls, user_id: int) -> User | None:
-        return db.session.get(cls, user_id)
+    def get_by_id(cls, user_id: int, for_update: bool = False) -> User | None:
+        stmt = select(cls).where(cls.id == user_id)
+        if for_update:
+            stmt = stmt.with_for_update().execution_options(
+                populate_existing=True
+            )
+        return db.session.execute(stmt).scalar_one_or_none()
+
+    @classmethod
+    def search_customers(cls, keyword: str | None) -> list[User]:
+        if not keyword or not keyword.strip():
+            return []
+        pattern = f'%{escape_like(keyword.strip())}%'
+        stmt = (
+            select(cls)
+            .where(
+                cls.role.in_((UserRoleEnum.CUSTOMER, UserRoleEnum.MEMBER)),
+                or_(
+                    cls.full_name.ilike(pattern, escape='\\'),
+                    cls.email.ilike(pattern, escape='\\'),
+                    cls.phone.ilike(pattern, escape='\\'),
+                ),
+            )
+            .order_by(cls.full_name, cls.id)
+            .limit(50)
+        )
+        return list(db.session.scalars(stmt).all())
 
     @classmethod
     def get_by_email(cls, email: str | None) -> User | None:

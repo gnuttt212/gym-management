@@ -2,7 +2,7 @@
 
 import logging
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 
 import stripe
@@ -10,6 +10,10 @@ from dateutil.relativedelta import relativedelta
 from sqlalchemy.exc import IntegrityError
 
 from app.models import Invoice, Notification, Package, Subscription, User
+from app.services.payment_fulfillment import (
+    build_payment_message,
+    compute_renewal_window,
+)
 from app.utils.db import db_transaction
 from app.workers.dispatch import dispatch_task
 from app.workers.tasks import assign_trainer_task, send_email_task
@@ -180,12 +184,11 @@ def fulfill_checkout_session(session_obj: dict) -> FulfillmentResult:
     if Invoice.exists_by_transaction_ref(transaction_ref):
         return FulfillmentResult(status="duplicate", already_processed=True)
 
-    user = User.get_by_id(user_id)
     package = Package.get_by_id(package_id)
-    if user is None or package is None or user.status == "LOCKED":
+    if package is None:
         logger.error(
-            "Checkout session %s không tìm thấy user/package hợp lệ "
-            "hoặc user bị khóa (user_id=%s, package_id=%s)",
+            "Checkout session %s không tìm thấy package hợp lệ "
+            "(user_id=%s, package_id=%s)",
             transaction_ref,
             user_id,
             package_id,
@@ -194,23 +197,36 @@ def fulfill_checkout_session(session_obj: dict) -> FulfillmentResult:
 
     try:
         with db_transaction():
+            user = User.get_by_id(user_id, for_update=True)
+            if user is None or user.status == "LOCKED":
+                logger.error(
+                    "Checkout session %s không tìm thấy user hợp lệ "
+                    "hoặc user bị khóa (user_id=%s, package_id=%s)",
+                    transaction_ref,
+                    user_id,
+                    package_id,
+                )
+                return FulfillmentResult(status="permanent_error")
+            cancelled = Subscription.cancel_pending_by_user(user_id)
+            if cancelled > 0:
+                logger.warning(
+                    "Đã hủy %s yêu cầu thanh toán tại quầy đang chờ của "
+                    "user %s khi webhook %s thanh toán thành công",
+                    cancelled,
+                    user_id,
+                    transaction_ref,
+                )
             today = date.today()
             existing_valid = Subscription.get_latest_valid_by_member(
                 user_id, for_update=(flow == "renewal")
             )
             if flow == "renewal":
-                if existing_valid is not None:
-                    start_date = existing_valid.end_date + timedelta(days=1)
-                    end_date = existing_valid.end_date + relativedelta(
-                        months=package.duration_months
-                    )
-                    assigned_trainer_id = existing_valid.trainer_id
-                else:
-                    start_date = today
-                    end_date = start_date + relativedelta(
-                        months=package.duration_months
-                    )
-                    assigned_trainer_id = None
+                (
+                    start_date,
+                    end_date,
+                    assigned_trainer_id,
+                    subscription_status,
+                ) = compute_renewal_window(existing_valid, package, today)
             else:
                 start_date = today
                 end_date = start_date + relativedelta(
@@ -229,11 +245,11 @@ def fulfill_checkout_session(session_obj: dict) -> FulfillmentResult:
                         existing_valid.id,
                         transaction_ref,
                     )
-            subscription_status = (
-                Subscription.ACTIVE
-                if assigned_trainer_id is not None
-                else Subscription.PENDING_ASSIGNMENT
-            )
+                subscription_status = (
+                    Subscription.ACTIVE
+                    if assigned_trainer_id is not None
+                    else Subscription.PENDING_ASSIGNMENT
+                )
             User.activate_member_role(user_id)
             subscription = Subscription.create_subscription(
                 user_id=user_id,
@@ -258,21 +274,13 @@ def fulfill_checkout_session(session_obj: dict) -> FulfillmentResult:
                     "currency": session.get("currency"),
                 },
             )
-            if flow == "renewal":
-                notification_title = "Gia hạn gói tập thành công"
-                notification_content = (
-                    f"Bạn đã gia hạn thành công gói {package.name} "
-                    f"với số tiền {amount_total} VND. "
-                    f"Thời hạn mới đến {end_date:%d/%m/%Y}. "
-                    f"Mã giao dịch: {transaction_ref}."
-                )
-            else:
-                notification_title = "Thanh toán gói tập thành công"
-                notification_content = (
-                    f"Bạn đã thanh toán thành công gói {package.name} "
-                    f"với số tiền {amount_total} VND. "
-                    f"Mã giao dịch: {transaction_ref}."
-                )
+            notification_title, notification_content = build_payment_message(
+                flow == "renewal",
+                package,
+                Decimal(amount_total),
+                end_date,
+                transaction_ref,
+            )
             notification = Notification.create_notification(
                 user_id=user_id,
                 channel="EMAIL",
