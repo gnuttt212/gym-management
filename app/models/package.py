@@ -277,6 +277,32 @@ class Subscription(BaseModel):
         return list(db.session.scalars(stmt).all())
 
     @classmethod
+    def get_valid_pending_assignment_list(cls) -> list[Subscription]:
+        stmt = (
+            select(cls)
+            .where(
+                cls.status == PENDING_ASSIGNMENT_STATUS,
+                cls.end_date.is_not(None),
+                cls.end_date >= date.today(),
+            )
+            .order_by(cls.id)
+        )
+        return list(db.session.scalars(stmt).all())
+
+    @classmethod
+    def get_active_assigned_list(cls) -> list[Subscription]:
+        stmt = (
+            select(cls)
+            .where(
+                cls.status == ACTIVE_STATUS,
+                cls.end_date.is_not(None),
+                cls.end_date >= date.today(),
+            )
+            .order_by(cls.end_date.desc(), cls.id.desc())
+        )
+        return list(db.session.scalars(stmt).all())
+
+    @classmethod
     def get_new_members_by_month(cls, year: int) -> dict[int, int]:
         first_paid = (
             select(
@@ -312,6 +338,54 @@ class Subscription(BaseModel):
             cls.end_date >= date.today(),
         )
         return int(db.session.execute(stmt).scalar_one() or 0)
+
+    @classmethod
+    def get_active_members_breakdown(cls) -> dict:
+        stmt = (
+            select(
+                cls.user_id,
+                cls.status,
+                Package.name,
+            )
+            .join(Package, cls.package_id == Package.id)
+            .where(
+                cls.status.in_(ACTIVE_SUBSCRIPTION_STATUSES),
+                cls.end_date.is_not(None),
+                cls.end_date >= date.today(),
+            )
+            .order_by(cls.end_date.desc(), cls.id.desc())
+        )
+        seen_users: dict[int, tuple[str, str]] = {}
+        for user_id, status, package_name in db.session.execute(stmt).all():
+            if user_id not in seen_users:
+                seen_users[user_id] = (status, package_name)
+            elif seen_users[user_id][0] != ACTIVE_STATUS and status == ACTIVE_STATUS:
+                seen_users[user_id] = (status, seen_users[user_id][1])
+
+        active_assigned = sum(
+            1 for status, _ in seen_users.values() if status == ACTIVE_STATUS
+        )
+        pending_assignment = len(seen_users) - active_assigned
+        package_counts: dict[str, int] = {}
+        for _, package_name in seen_users.values():
+            package_counts[package_name] = (
+                package_counts.get(package_name, 0) + 1
+            )
+
+        by_package = [
+            {'packageName': pkg_name, 'memberCount': count}
+            for pkg_name, count in sorted(
+                package_counts.items(), key=lambda item: (-item[1], item[0])
+            )
+        ]
+        return {
+            'totalActive': len(seen_users),
+            'byStatus': {
+                'active': active_assigned,
+                'pendingAssignment': pending_assignment,
+            },
+            'byPackage': by_package,
+        }
 
 
 def _escape_like(value: str) -> str:
