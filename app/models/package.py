@@ -26,6 +26,7 @@ from app.extensions import db
 from app.models.base import BaseModel
 from app.models.user import User
 from app.utils import to_decimal
+from app.utils.search import escape_like
 
 PENDING_PAYMENT = "PENDING_PAYMENT"
 PENDING_ASSIGNMENT = "PENDING_ASSIGNMENT"
@@ -323,14 +324,6 @@ class Subscription(BaseModel):
         return int(db.session.execute(stmt).scalar_one() or 0)
 
 
-def _escape_like(value: str) -> str:
-    return (
-        value.replace('\\', '\\\\')
-        .replace('%', '\\%')
-        .replace('_', '\\_')
-    )
-
-
 class Invoice(BaseModel):
     __tablename__ = 'invoices'
     __table_args__ = (
@@ -420,7 +413,7 @@ class Invoice(BaseModel):
     ) -> list[Invoice]:
         stmt = select(cls).join(User, cls.user_id == User.id)
         if keyword and keyword.strip():
-            pattern = f'%{_escape_like(keyword.strip())}%'
+            pattern = f'%{escape_like(keyword.strip())}%'
             conditions = [
                 User.full_name.ilike(pattern, escape='\\'),
                 User.email.ilike(pattern, escape='\\'),
