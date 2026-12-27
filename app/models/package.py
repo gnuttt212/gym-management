@@ -471,6 +471,16 @@ class Invoice(BaseModel):
     user = relationship('User', foreign_keys=[user_id])
     subscription = relationship('Subscription', back_populates='invoice')
 
+    @property
+    def display_code(self) -> str:
+        if self.transaction_ref:
+            return self.transaction_ref
+        return f"HD-{self.id}"
+
+    @classmethod
+    def get_by_id(cls, invoice_id: int) -> Invoice | None:
+        return db.session.get(cls, invoice_id)
+
     @classmethod
     def create_invoice(
         cls,
@@ -547,23 +557,32 @@ class Invoice(BaseModel):
                 cls.transaction_ref.ilike(pattern, escape='\\'),
                 cls.payment_method.ilike(pattern, escape='\\'),
                 cast(cls.id, String).ilike(pattern, escape='\\'),
+                func.concat('HD-', cast(cls.id, String)).ilike(
+                    pattern, escape='\\'
+                ),
             ]
             stmt = stmt.where(or_(*conditions))
         if status:
             stmt = stmt.where(cls.payment_status == status)
+        # MySQL DATETIME chỉ lưu được từ 1000-01-01 đến 9999-12-31
+        min_datetime = datetime(1000, 1, 1)
         if date_from is not None:
             start = (
                 date_from
                 if isinstance(date_from, datetime)
                 else datetime.combine(date_from, time.min)
             )
-            stmt = stmt.where(cls.created_at >= start)
+            stmt = stmt.where(cls.created_at >= max(start, min_datetime))
         if date_to is not None:
             if isinstance(date_to, datetime):
                 end = date_to
+            elif date_to >= date(9999, 12, 31):
+                end = None
             else:
                 end = datetime.combine(date_to + timedelta(days=1), time.min)
-            stmt = stmt.where(cls.created_at < end)
+                end = max(end, min_datetime)
+            if end is not None:
+                stmt = stmt.where(cls.created_at < end)
         stmt = stmt.order_by(cls.created_at.desc(), cls.id.desc())
         return list(db.session.scalars(stmt).all())
 

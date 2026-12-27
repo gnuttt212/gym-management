@@ -1,3 +1,4 @@
+import re
 from datetime import date
 
 from dateutil.relativedelta import relativedelta
@@ -29,6 +30,57 @@ _DEFAULT_FORM_DATA = {
     'gender': '',
     'birth_year': '',
 }
+_INVOICE_STATUS_LABELS = {
+    'PAID': 'Đã thanh toán',
+    'PENDING': 'Chờ thanh toán',
+    'FAILED': 'Thất bại',
+    'CANCELLED': 'Đã hủy',
+}
+_INVOICE_STATUS_OPTIONS = [
+    ('', 'Tất cả trạng thái'),
+    *[
+        (status, label)
+        for status, label in _INVOICE_STATUS_LABELS.items()
+    ],
+]
+_PAYMENT_METHOD_LABELS = {
+    'STRIPE': 'Trực tuyến (Stripe)',
+    'CASH': 'Tại quầy - Tiền mặt',
+    'BANK_TRANSFER': 'Tại quầy - Chuyển khoản',
+}
+_SUBSCRIPTION_STATUS_LABELS = {
+    Subscription.ACTIVE: 'Đang hoạt động',
+    Subscription.PENDING_ASSIGNMENT: 'Chờ phân công HLV',
+    Subscription.PENDING_PAYMENT: 'Chờ thanh toán',
+    Subscription.EXPIRED: 'Đã hết hạn',
+    Subscription.CANCELLED: 'Đã hủy',
+}
+_GATEWAY_FIELD_LABELS = {
+    'event_type': 'Loại sự kiện',
+    'payment_intent': 'Payment Intent',
+    'payment_status': 'Trạng thái thanh toán cổng',
+    'currency': 'Tiền tệ',
+}
+
+
+def _parse_filter_date(raw: str) -> date | None:
+    if not raw:
+        return None
+    if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', raw):
+        raise ValueError(raw)
+    return date.fromisoformat(raw)
+
+
+def _build_gateway_details(raw: object) -> list[tuple[str, str]]:
+    if not isinstance(raw, dict):
+        return []
+    details = []
+    for key, label in _GATEWAY_FIELD_LABELS.items():
+        value = raw.get(key)
+        if value is None or value == '' or isinstance(value, (dict, list)):
+            continue
+        details.append((label, str(value)))
+    return details
 
 
 def _parse_positive_int(raw: str) -> int | None:
@@ -121,6 +173,85 @@ def index():
     customer_id = request.args.get('customer_id', '')
     context = _receptionist_context(q, customer_id)
     return render_template('counter/receptionist.html', **context)
+
+
+@counter_bp.route('/invoices')
+@role_required(UserRoleEnum.CASHIER)
+def invoices():
+    q = request.args.get('q', '').strip()
+    status = request.args.get('status', '').strip()
+    date_from_raw = request.args.get('date_from', '').strip()
+    date_to_raw = request.args.get('date_to', '').strip()
+    filters = {
+        'q': q,
+        'status': status,
+        'date_from': date_from_raw,
+        'date_to': date_to_raw,
+    }
+    errors = []
+    if status and status not in _INVOICE_STATUS_LABELS:
+        errors.append('Trạng thái hóa đơn không hợp lệ.')
+
+    date_from = None
+    date_to = None
+    try:
+        date_from = _parse_filter_date(date_from_raw)
+    except ValueError:
+        errors.append(
+            'Ngày bắt đầu không hợp lệ (định dạng YYYY-MM-DD).'
+        )
+    try:
+        date_to = _parse_filter_date(date_to_raw)
+    except ValueError:
+        errors.append(
+            'Ngày kết thúc không hợp lệ (định dạng YYYY-MM-DD).'
+        )
+    if (
+        date_from is not None
+        and date_to is not None
+        and date_from > date_to
+    ):
+        errors.append('Ngày bắt đầu không được sau ngày kết thúc.')
+
+    if errors:
+        invoice_list = []
+    else:
+        invoice_list = Invoice.search_invoices(
+            q or None, status or None, date_from, date_to
+        )
+    return (
+        render_template(
+            'counter/invoices.html',
+            invoices=invoice_list,
+            filters=filters,
+            filter_errors=errors,
+            status_options=_INVOICE_STATUS_OPTIONS,
+            payment_method_labels=_PAYMENT_METHOD_LABELS,
+            status_labels=_INVOICE_STATUS_LABELS,
+            has_filters=any(
+                (q, status, date_from_raw, date_to_raw)
+            ),
+        ),
+        422 if errors else 200,
+    )
+
+
+@counter_bp.route('/invoices/<int:invoice_id>')
+@role_required(UserRoleEnum.CASHIER)
+def invoice_detail(invoice_id):
+    invoice = Invoice.get_by_id(invoice_id)
+    if invoice is None:
+        abort(404)
+    history = Invoice.get_by_member(invoice.user_id)
+    return render_template(
+        'counter/invoice_detail.html',
+        invoice=invoice,
+        history=history,
+        gateway_details=_build_gateway_details(invoice.gateway_response),
+        payment_method_labels=_PAYMENT_METHOD_LABELS,
+        status_labels=_INVOICE_STATUS_LABELS,
+        subscription_status_labels=_SUBSCRIPTION_STATUS_LABELS,
+    )
 
 
 def _render_receptionist_error(form_data, q='', customer_id=''):
