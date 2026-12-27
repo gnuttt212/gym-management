@@ -26,6 +26,7 @@ from app.extensions import db
 from app.models.base import BaseModel
 from app.models.user import User
 from app.utils import to_decimal
+from app.utils.search import escape_like
 
 PENDING_PAYMENT = "PENDING_PAYMENT"
 PENDING_ASSIGNMENT = "PENDING_ASSIGNMENT"
@@ -153,7 +154,14 @@ class Subscription(BaseModel):
     ) -> Subscription | None:
         stmt = select(cls).where(cls.id == subscription_id)
         if for_update:
-            stmt = stmt.with_for_update()
+            stmt = stmt.with_for_update().execution_options(
+                populate_existing=True
+            )
+        return db.session.execute(stmt).scalar_one_or_none()
+
+    @classmethod
+    def get_user_id(cls, subscription_id: int) -> int | None:
+        stmt = select(cls.user_id).where(cls.id == subscription_id)
         return db.session.execute(stmt).scalar_one_or_none()
 
     @classmethod
@@ -172,13 +180,132 @@ class Subscription(BaseModel):
             .limit(1)
         )
         if for_update:
-            stmt = stmt.with_for_update()
+            stmt = stmt.with_for_update().execution_options(
+                populate_existing=True
+            )
         return db.session.scalars(stmt).first()
 
     @classmethod
-    def has_any_by_member(cls, member_id: int) -> bool:
-        stmt = select(cls.id).where(cls.user_id == member_id).limit(1)
-        return db.session.execute(stmt).first() is not None
+    def has_any_by_member(
+        cls, member_id: int, exclude_id: int | None = None
+    ) -> bool:
+        stmt = select(cls.id).where(
+            cls.user_id == member_id,
+            cls.status.notin_((PENDING_PAYMENT, CANCELLED)),
+            cls.end_date.is_not(None),
+        )
+        if exclude_id is not None:
+            stmt = stmt.where(cls.id != exclude_id)
+        return db.session.execute(stmt.limit(1)).first() is not None
+
+    @classmethod
+    def create_pending_payment(
+        cls, user_id: int, package_id: int
+    ) -> Subscription:
+        return cls.create_subscription(
+            user_id,
+            package_id,
+            None,
+            None,
+            PENDING_PAYMENT,
+            None,
+        )
+
+    @classmethod
+    def get_pending_payment_by_user(
+        cls, user_id: int, for_update: bool = False
+    ) -> Subscription | None:
+        stmt = (
+            select(cls)
+            .where(
+                cls.user_id == user_id,
+                cls.status == PENDING_PAYMENT,
+            )
+            .order_by(cls.created_at.desc(), cls.id.desc())
+            .limit(1)
+        )
+        if for_update:
+            stmt = stmt.with_for_update().execution_options(
+                populate_existing=True
+            )
+        return db.session.scalars(stmt).first()
+
+    @classmethod
+    def get_pending_payment_list(
+        cls, keyword: str | None = None
+    ) -> list[Subscription]:
+        stmt = select(cls).join(User, cls.user_id == User.id).where(
+            cls.status == PENDING_PAYMENT
+        )
+        if keyword and keyword.strip():
+            pattern = f"%{escape_like(keyword.strip())}%"
+            code_expr = func.concat(
+                'COUNTER-',
+                func.lpad(cast(cls.id, String), 6, '0'),
+            )
+            stmt = stmt.where(
+                or_(
+                    User.phone.ilike(pattern, escape='\\'),
+                    User.full_name.ilike(pattern, escape='\\'),
+                    User.email.ilike(pattern, escape='\\'),
+                    cast(cls.id, String).ilike(pattern, escape='\\'),
+                    code_expr.ilike(pattern, escape='\\'),
+                )
+            )
+        stmt = stmt.order_by(cls.created_at.asc(), cls.id.asc())
+        return list(db.session.scalars(stmt).all())
+
+    @classmethod
+    def complete_pending_payment(
+        cls,
+        subscription_id: int,
+        start_date: date,
+        end_date: date,
+        trainer_id: int | None,
+        status: str,
+    ) -> Subscription | None:
+        subscription = cls.get_by_id(subscription_id, for_update=True)
+        if subscription is None or subscription.status != PENDING_PAYMENT:
+            return None
+        subscription.start_date = start_date
+        subscription.end_date = end_date
+        subscription.trainer_id = trainer_id
+        subscription.status = status
+        db.session.flush()
+        return subscription
+
+    @classmethod
+    def cancel_pending_payment(
+        cls, subscription_id: int
+    ) -> Subscription | None:
+        subscription = cls.get_by_id(subscription_id, for_update=True)
+        if subscription is None or subscription.status != PENDING_PAYMENT:
+            return None
+        subscription.status = CANCELLED
+        db.session.flush()
+        return subscription
+
+    @classmethod
+    def cancel_pending_by_user(cls, member_id: int) -> int:
+        stmt = (
+            select(cls)
+            .where(
+                cls.user_id == member_id,
+                cls.status == PENDING_PAYMENT,
+            )
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        pending = list(db.session.scalars(stmt).all())
+        for subscription in pending:
+            subscription.status = CANCELLED
+        if pending:
+            db.session.flush()
+        return len(pending)
+
+    @staticmethod
+    def get_pending_code(subscription_id: int) -> str:
+        return f"COUNTER-{subscription_id:06d}"
 
     @classmethod
     def has_active_subscription(cls, member_id: int) -> bool:
@@ -323,14 +450,6 @@ class Subscription(BaseModel):
         return int(db.session.execute(stmt).scalar_one() or 0)
 
 
-def _escape_like(value: str) -> str:
-    return (
-        value.replace('\\', '\\\\')
-        .replace('%', '\\%')
-        .replace('_', '\\_')
-    )
-
-
 class Invoice(BaseModel):
     __tablename__ = 'invoices'
     __table_args__ = (
@@ -420,7 +539,7 @@ class Invoice(BaseModel):
     ) -> list[Invoice]:
         stmt = select(cls).join(User, cls.user_id == User.id)
         if keyword and keyword.strip():
-            pattern = f'%{_escape_like(keyword.strip())}%'
+            pattern = f'%{escape_like(keyword.strip())}%'
             conditions = [
                 User.full_name.ilike(pattern, escape='\\'),
                 User.email.ilike(pattern, escape='\\'),

@@ -9,6 +9,13 @@
   </div>
 </div>
 
+{% if pending_counter_request %}
+  <div class="alert alert-warning" role="alert">
+    Bạn đang có yêu cầu thanh toán tại quầy chờ xử lý.
+    Mã yêu cầu: <strong>{{ pending_counter_code }}</strong>.
+  </div>
+{% endif %}
+
 {% if current_subscription %}
   {% set current_package = current_subscription.package %}
   <div class="alert alert-info" role="alert">
@@ -39,7 +46,9 @@
             </div>
           </div>
           <div class="mt-auto">
-            {% if current_package.is_active %}
+            {% if pending_counter_request %}
+              <button type="button" class="btn btn-secondary w-100" disabled>Đang chờ thanh toán tại quầy</button>
+            {% elif current_package.is_active %}
               <form method="POST" action="{{ url_for('package.renew', package_id=current_package.id) }}" class="d-grid">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="btn btn-primary fw-semibold">Gia hạn</button>
@@ -79,7 +88,9 @@
               <div class="text-muted small">Thời hạn {{ package.duration_months }} tháng</div>
             </div>
             <div class="mt-auto">
-              {% if has_purchase_history %}
+              {% if pending_counter_request %}
+                <button type="button" class="btn btn-secondary w-100" disabled>Đang chờ thanh toán tại quầy</button>
+              {% elif has_purchase_history %}
                 <form method="POST" action="{{ url_for('package.renew', package_id=package.id) }}" class="d-grid">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <button type="submit" class="btn btn-primary fw-semibold">Gia hạn gói</button>

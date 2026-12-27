@@ -39,14 +39,18 @@
     </div>
   </div>
 </div>
-{% elif role_name in ('RECEPTIONIST', 'CASHIER') %}
+{% elif role_name == 'RECEPTIONIST' %}
 <div class="card shadow-sm border-0 mt-4">
   <div class="card-body p-4">
     <h5 class="fw-bold mb-3">Khối Nghiệp vụ quầy</h5>
-    <div class="d-flex flex-wrap gap-2">
-      <a href="{{ url_for('package.index') }}" class="btn btn-outline-primary">Gói tập</a>
-      <a href="{{ url_for('counter.index') }}" class="btn btn-outline-primary">Quầy giao dịch</a>
-    </div>
+    <a href="{{ url_for('counter.index') }}" class="btn btn-outline-primary">Đăng ký tại quầy</a>
+  </div>
+</div>
+{% elif role_name == 'CASHIER' %}
+<div class="card shadow-sm border-0 mt-4">
+  <div class="card-body p-4">
+    <h5 class="fw-bold mb-3">Khối Nghiệp vụ quầy</h5>
+    <a href="{{ url_for('counter.index') }}" class="btn btn-outline-primary">Thu tiền tại quầy</a>
   </div>
 </div>
 {% elif role_name == 'TRAINER' %}

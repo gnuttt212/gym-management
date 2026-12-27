@@ -29,6 +29,8 @@ def index():
     has_active_subscription = False
     has_purchase_history = False
     can_purchase = False
+    pending_counter_request = None
+    pending_counter_code = None
     if current_user.is_authenticated and current_user.role in (
         UserRoleEnum.CUSTOMER,
         UserRoleEnum.MEMBER,
@@ -42,6 +44,13 @@ def index():
             or Subscription.has_any_by_member(current_user.id)
         )
         can_purchase = not has_active_subscription
+        pending_counter_request = Subscription.get_pending_payment_by_user(
+            current_user.id
+        )
+        if pending_counter_request is not None:
+            pending_counter_code = Subscription.get_pending_code(
+                pending_counter_request.id
+            )
     return render_template(
         'packages/index.html',
         packages=packages,
@@ -49,6 +58,8 @@ def index():
         can_purchase=can_purchase,
         has_active_subscription=has_active_subscription,
         has_purchase_history=has_purchase_history,
+        pending_counter_request=pending_counter_request,
+        pending_counter_code=pending_counter_code,
     )
 
 
@@ -92,6 +103,14 @@ def checkout(package_id):
             'warning',
         )
         return redirect(url_for('package.index'))
+    if Subscription.get_pending_payment_by_user(current_user.id) is not None:
+        flash(
+            'Bạn đang có yêu cầu thanh toán tại quầy chờ xử lý. '
+            'Vui lòng hoàn tất hoặc hủy yêu cầu tại quầy trước khi '
+            'thanh toán trực tuyến.',
+            'warning',
+        )
+        return redirect(url_for('package.index'))
     if Subscription.has_active_subscription(current_user.id):
         flash(
             'Bạn đang có gói tập hợp lệ. Vui lòng sử dụng chức năng gia hạn.',
@@ -108,6 +127,14 @@ def renew(package_id):
     if package is None or not package.is_active:
         flash(
             'Gói tập không tồn tại hoặc đã ngừng kinh doanh.',
+            'warning',
+        )
+        return redirect(url_for('package.index'))
+    if Subscription.get_pending_payment_by_user(current_user.id) is not None:
+        flash(
+            'Bạn đang có yêu cầu thanh toán tại quầy chờ xử lý. '
+            'Vui lòng hoàn tất hoặc hủy yêu cầu tại quầy trước khi '
+            'thanh toán trực tuyến.',
             'warning',
         )
         return redirect(url_for('package.index'))

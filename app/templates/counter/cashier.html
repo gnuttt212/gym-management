@@ -1,0 +1,138 @@
+{% extends 'base.html' %}
+{% block title %}Thu tiền tại quầy{% endblock %}
+
+{% block content %}
+<h3 class="page-heading fw-bold mb-3">THU NGÂN - XÁC NHẬN THANH TOÁN</h3>
+
+<form method="GET" action="{{ url_for('counter.index') }}"
+      class="row g-2 align-items-end mb-3">
+  <input type="hidden" name="tab" value="{{ active_tab }}">
+  <div class="col-auto">
+    <div class="btn-group" role="group" aria-label="Trạng thái thanh toán">
+      <a class="btn btn-outline-primary{% if active_tab == 'pending' %} active{% endif %}"
+         href="{{ url_for('counter.index', tab='pending', q=search_query or None) }}">Chờ thanh toán</a>
+      <a class="btn btn-outline-primary{% if active_tab == 'paid' %} active{% endif %}"
+         href="{{ url_for('counter.index', tab='paid', q=search_query or None) }}">Đã thanh toán</a>
+    </div>
+  </div>
+  <div class="col">
+    <input type="text" class="form-control" name="q" value="{{ search_query }}"
+           placeholder="Tìm theo SĐT / Mã hóa đơn">
+  </div>
+  <div class="col-auto">
+    <button type="submit" class="btn btn-primary">Tìm kiếm</button>
+  </div>
+</form>
+
+{% if active_tab == 'pending' %}
+  <div class="card shadow-sm border-0">
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Mã HĐ</th>
+              <th>Hội viên</th>
+              <th>Gói tập</th>
+              <th>Số tiền</th>
+              <th>Phương thức</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for sub in subscriptions %}
+              <tr>
+                <td class="fw-semibold">{{ pending_code(sub.id) }}</td>
+                <td>
+                  {{ sub.user.full_name }}
+                  <div class="small text-muted">{{ sub.user.phone }} - {{ sub.user.email }}</div>
+                </td>
+                <td>
+                  {{ sub.package.name }}
+                  <div class="small text-muted">{{ sub.package.duration_months }} tháng</div>
+                </td>
+                <td>{{ '{:,.0f}'.format(sub.package.price).replace(',', '.') }} đ</td>
+                <td>
+                  <form method="POST"
+                        action="{{ url_for('counter.confirm_payment', subscription_id=sub.id) }}"
+                        class="d-flex flex-wrap gap-2 align-items-center">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="q" value="{{ search_query }}">
+                    <select class="form-select form-select-sm w-auto" name="payment_method">
+                      <option value="CASH">Tiền mặt</option>
+                      <option value="BANK_TRANSFER">Chuyển khoản</option>
+                    </select>
+                    <button type="submit" class="btn btn-success btn-sm">Xác nhận thu</button>
+                    <button type="submit" class="btn btn-outline-danger btn-sm"
+                            formaction="{{ url_for('counter.cancel_request', subscription_id=sub.id) }}">Hủy</button>
+                  </form>
+                </td>
+              </tr>
+            {% else %}
+              <tr>
+                <td colspan="6" class="text-center text-muted py-4">
+                  {% if search_query %}
+                    Không tìm thấy yêu cầu phù hợp.
+                  {% else %}
+                    Không có yêu cầu chờ thanh toán.
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+{% else %}
+  <div class="card shadow-sm border-0">
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Mã HĐ</th>
+              <th>Hội viên</th>
+              <th>Gói tập</th>
+              <th>Số tiền</th>
+              <th>Phương thức</th>
+              <th>Thời gian</th>
+              <th>Trạng thái</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for invoice in invoices %}
+              <tr>
+                <td class="fw-semibold">{{ invoice.transaction_ref or ('HD-' ~ invoice.id) }}</td>
+                <td>
+                  {{ invoice.user.full_name }}
+                  <div class="small text-muted">{{ invoice.user.phone }} - {{ invoice.user.email }}</div>
+                </td>
+                <td>
+                  {% if invoice.subscription %}
+                    {{ invoice.subscription.package.name }}
+                  {% endif %}
+                </td>
+                <td>{{ '{:,.0f}'.format(invoice.amount).replace(',', '.') }} đ</td>
+                <td>{{ invoice.payment_method or '' }}</td>
+                <td>{{ invoice.created_at.strftime('%d/%m/%Y %H:%M') if invoice.created_at else '' }}</td>
+                <td><span class="badge bg-success">Đã thanh toán</span></td>
+              </tr>
+            {% else %}
+              <tr>
+                <td colspan="7" class="text-center text-muted py-4">
+                  {% if search_query %}
+                    Không tìm thấy hóa đơn phù hợp.
+                  {% else %}
+                    Không có hóa đơn đã thanh toán.
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}
