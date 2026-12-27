@@ -71,6 +71,18 @@ def _parse_filter_date(raw: str) -> date | None:
     return date.fromisoformat(raw)
 
 
+def _build_gateway_details(raw: object) -> list[tuple[str, str]]:
+    if not isinstance(raw, dict):
+        return []
+    details = []
+    for key, label in _GATEWAY_FIELD_LABELS.items():
+        value = raw.get(key)
+        if value is None or value == '' or isinstance(value, (dict, list)):
+            continue
+        details.append((label, str(value)))
+    return details
+
+
 def _parse_positive_int(raw: str) -> int | None:
     text = raw.strip()
     if not text or not (text.isascii() and text.isdigit()):
@@ -221,6 +233,24 @@ def invoices():
             ),
         ),
         422 if errors else 200,
+    )
+
+
+@counter_bp.route('/invoices/<int:invoice_id>')
+@role_required(UserRoleEnum.CASHIER)
+def invoice_detail(invoice_id):
+    invoice = Invoice.get_by_id(invoice_id)
+    if invoice is None:
+        abort(404)
+    history = Invoice.get_by_member(invoice.user_id)
+    return render_template(
+        'counter/invoice_detail.html',
+        invoice=invoice,
+        history=history,
+        gateway_details=_build_gateway_details(invoice.gateway_response),
+        payment_method_labels=_PAYMENT_METHOD_LABELS,
+        status_labels=_INVOICE_STATUS_LABELS,
+        subscription_status_labels=_SUBSCRIPTION_STATUS_LABELS,
     )
 
 
