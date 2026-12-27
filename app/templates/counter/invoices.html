@@ -1,0 +1,129 @@
+{% extends 'base.html' %}
+{% block title %}Tra cứu hóa đơn{% endblock %}
+
+{% block content %}
+<h3 class="page-heading fw-bold mb-3">THU NGÂN - TRA CỨU HÓA ĐƠN & LỊCH SỬ THANH TOÁN</h3>
+
+<div class="card shadow-sm border-0 mb-3">
+  <div class="card-body">
+    <form method="GET" action="{{ url_for('counter.invoices') }}"
+          class="row g-2 align-items-end">
+      <div class="col-12 col-lg-4">
+        <label class="form-label small fw-semibold" for="invoice-q">Từ khóa</label>
+        <input type="text" class="form-control" id="invoice-q" name="q"
+               value="{{ filters.q }}"
+               placeholder="Mã hóa đơn, tên, SĐT, email, phương thức...">
+      </div>
+      <div class="col-6 col-lg-2">
+        <label class="form-label small fw-semibold" for="invoice-status">Trạng thái</label>
+        <select class="form-select" id="invoice-status" name="status">
+          {% for value, label in status_options %}
+            <option value="{{ value }}"{% if filters.status == value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-lg-2">
+        <label class="form-label small fw-semibold" for="invoice-date-from">Từ ngày</label>
+        <input type="date" class="form-control" id="invoice-date-from"
+               name="date_from" value="{{ filters.date_from }}">
+      </div>
+      <div class="col-6 col-lg-2">
+        <label class="form-label small fw-semibold" for="invoice-date-to">Đến ngày</label>
+        <input type="date" class="form-control" id="invoice-date-to"
+               name="date_to" value="{{ filters.date_to }}">
+      </div>
+      <div class="col-12 col-lg-auto d-flex gap-2">
+        <button type="submit" class="btn btn-primary">Tìm kiếm</button>
+        <a class="btn btn-outline-secondary" href="{{ url_for('counter.invoices') }}">Xóa lọc</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if filter_errors %}
+  <div class="alert alert-danger" role="alert">
+    <ul class="mb-0">
+      {% for error in filter_errors %}
+        <li>{{ error }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+{% endif %}
+
+<div class="card shadow-sm border-0">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Mã HĐ</th>
+            <th>Hội viên</th>
+            <th>Gói tập</th>
+            <th>Số tiền</th>
+            <th>Phương thức</th>
+            <th>Trạng thái</th>
+            <th>Thời gian</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for invoice in invoices %}
+            <tr>
+              <td class="fw-semibold">
+                <a class="text-decoration-none"
+                   href="/counter/invoices/{{ invoice.id }}">{{ invoice.display_code }}</a>
+              </td>
+              <td>
+                {% if invoice.user %}
+                  {{ invoice.user.full_name }}
+                  <div class="small text-muted">{{ invoice.user.phone }} - {{ invoice.user.email }}</div>
+                {% else %}
+                  —
+                {% endif %}
+              </td>
+              <td>
+                {% if invoice.subscription and invoice.subscription.package %}
+                  {{ invoice.subscription.package.name }}
+                  <div class="small text-muted">{{ invoice.subscription.package.duration_months }} tháng</div>
+                {% else %}
+                  —
+                {% endif %}
+              </td>
+              <td>{{ '{:,.0f}'.format(invoice.amount).replace(',', '.') }} đ</td>
+              <td>{{ payment_method_labels.get(invoice.payment_method, invoice.payment_method or '—') }}</td>
+              <td>
+                {% set status = invoice.payment_status %}
+                {% if status == 'PAID' %}
+                  {% set badge = 'bg-success' %}
+                {% elif status == 'PENDING' %}
+                  {% set badge = 'bg-warning text-dark' %}
+                {% elif status == 'FAILED' %}
+                  {% set badge = 'bg-danger' %}
+                {% else %}
+                  {% set badge = 'bg-secondary' %}
+                {% endif %}
+                <span class="badge {{ badge }}">{{ status_labels.get(status, status or '—') }}</span>
+              </td>
+              <td>{{ invoice.created_at.strftime('%d/%m/%Y %H:%M') if invoice.created_at else '—' }}</td>
+              <td>
+                <a class="btn btn-sm btn-outline-primary"
+                   href="/counter/invoices/{{ invoice.id }}">Xem chi tiết</a>
+              </td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="8" class="text-center text-muted py-4">
+                {% if has_filters %}
+                  Không tìm thấy hóa đơn phù hợp.
+                {% else %}
+                  Chưa có hóa đơn nào.
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
