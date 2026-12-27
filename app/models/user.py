@@ -128,6 +128,27 @@ class User(UserMixin, BaseModel):
         return user
 
     @classmethod
+    def exists_by_email(
+        cls, email: str | None, exclude_id: int | None = None
+    ) -> bool:
+        if not email:
+            return False
+        normalized_email = email.strip().lower()
+        stmt = select(cls.id).where(func.lower(cls.email) == normalized_email)
+        if exclude_id is not None:
+            stmt = stmt.where(cls.id != exclude_id)
+        stmt = stmt.limit(1)
+        return db.session.execute(stmt).first() is not None
+
+    @classmethod
+    def count_active_admins(cls) -> int:
+        stmt = select(func.count(cls.id)).where(
+            cls.role == UserRoleEnum.ADMIN,
+            cls.status == "ACTIVE",
+        )
+        return int(db.session.execute(stmt).scalar_one() or 0)
+
+    @classmethod
     def get_staff_list(cls) -> list[User]:
         stmt = (
             select(cls)
@@ -154,6 +175,7 @@ class User(UserMixin, BaseModel):
             phone=phone.strip(),
             gender=gender,
             birth_year=birth_year,
+            avatar=DEFAULT_AVATAR,
             role=role,
             status="ACTIVE",
         )
@@ -163,11 +185,33 @@ class User(UserMixin, BaseModel):
 
     @classmethod
     def update_staff(
-        cls, user_id: int, role: UserRoleEnum, status: str
+        cls,
+        user_id: int,
+        role: UserRoleEnum,
+        status: str,
+        *,
+        full_name: str | None = None,
+        email: str | None = None,
+        phone: str | None = None,
+        gender: str | None = None,
+        birth_year: int | None = None,
+        password: str | None = None,
     ) -> User | None:
         user = cls.get_by_id(user_id)
         if user is None:
             return None
+        if full_name is not None:
+            user.full_name = full_name.strip()
+        if email is not None:
+            user.email = email.strip().lower()
+        if phone is not None:
+            user.phone = phone.strip()
+        if gender is not None:
+            user.gender = gender
+        if birth_year is not None:
+            user.birth_year = birth_year
+        if password:
+            user.password_hash = generate_password_hash(password)
         user.role = role
         user.status = status
         db.session.flush()
@@ -242,22 +286,50 @@ class Trainer(db.Model):
         ]
 
     @classmethod
+    def get_all_profiles_map(cls) -> dict[int, Trainer]:
+        stmt = select(cls).order_by(cls.user_id)
+        return {
+            trainer.user_id: trainer
+            for trainer in db.session.scalars(stmt).all()
+        }
+
+    @classmethod
+    def get_active_member_count(
+        cls, trainer_id: int, for_update: bool = False
+    ) -> int:
+        from app.models.package import ACTIVE_SUBSCRIPTION_STATUSES, Subscription
+
+        stmt = select(func.count(func.distinct(Subscription.user_id))).where(
+            Subscription.trainer_id == trainer_id,
+            Subscription.status.in_(ACTIVE_SUBSCRIPTION_STATUSES),
+            Subscription.end_date.is_not(None),
+            Subscription.end_date >= date.today(),
+        )
+        if for_update:
+            stmt = stmt.with_for_update(read=True)
+        return int(db.session.execute(stmt).scalar_one() or 0)
+
+    @classmethod
     def ensure_profile(
         cls,
         user_id: int,
         specialty: str | None = None,
         max_members: int | None = None,
+        *,
+        clear_specialty: bool = False,
     ) -> Trainer:
         trainer = cls.get_by_id(user_id)
         if trainer is None:
             trainer = cls(
                 user_id=user_id,
-                specialty=specialty,
+                specialty=None if clear_specialty else specialty,
                 max_members=max_members if max_members is not None else 15,
             )
             db.session.add(trainer)
         else:
-            if specialty is not None:
+            if clear_specialty:
+                trainer.specialty = None
+            elif specialty is not None:
                 trainer.specialty = specialty
             if max_members is not None:
                 trainer.max_members = max_members

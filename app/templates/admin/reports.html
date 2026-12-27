@@ -1,0 +1,179 @@
+{% extends 'base.html' %}
+{% block title %}Báo cáo thống kê{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <div>
+    <h3 class="page-heading fw-bold mb-1">Báo cáo thống kê</h3>
+    <p class="text-muted mb-0">Theo dõi hội viên đăng ký mới, doanh thu theo tháng và hội viên đang hoạt động.</p>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <a href="{{ url_for('report.revenue') }}" class="btn btn-outline-primary btn-sm">
+      Xem riêng báo cáo doanh thu
+    </a>
+    <label for="report-year" class="form-label mb-0 fw-semibold">Năm:</label>
+    <select id="report-year" class="form-select form-select-sm" style="width: auto;">
+      {% for y in years %}
+        <option value="{{ y }}" {% if y == current_year %}selected{% endif %}>{{ y }}</option>
+      {% endfor %}
+    </select>
+  </div>
+</div>
+
+<div id="reports-error-box" class="alert alert-danger d-none mb-3" role="alert"></div>
+<noscript>
+  <div class="alert alert-warning">
+    Trang báo cáo cần bật JavaScript để tải dữ liệu thống kê.
+  </div>
+</noscript>
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body">
+        <div class="small text-muted">Doanh thu năm <span class="kpi-year">{{ current_year }}</span></div>
+        <div id="kpi-total-revenue" class="fs-4 fw-bold mt-1">Đang tải...</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body">
+        <div class="small text-muted">Hội viên mới năm <span class="kpi-year">{{ current_year }}</span></div>
+        <div id="kpi-new-members" class="fs-4 fw-bold mt-1">Đang tải...</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body">
+        <div class="small text-muted">Hội viên đang hoạt động (hiện tại)</div>
+        <div id="kpi-active-members" class="fs-4 fw-bold mt-1">Đang tải...</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body">
+        <div class="small text-muted">Gói chờ phân công HLV</div>
+        <div id="kpi-pending-assignments" class="fs-4 fw-bold mt-1">Đang tải...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- UC-15.1: Hội viên đăng ký mới theo tháng -->
+<div class="card shadow-sm border-0 mb-4">
+  <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+    <h5 class="card-title fw-bold mb-0">UC-15.1: Thống kê hội viên đăng ký mới theo tháng</h5>
+    <span class="badge bg-light text-dark border">Năm <span class="kpi-year">{{ current_year }}</span></span>
+  </div>
+  <div class="card-body p-4">
+    <div id="new-members-empty-notice" class="alert alert-info d-none mb-3"></div>
+    <div id="new-members-chart-error" class="alert alert-warning d-none mb-3" role="alert"></div>
+    <div id="new-members-chart-wrap" class="mb-4" style="height: 280px;">
+      <canvas id="new-members-chart" aria-label="Biểu đồ hội viên đăng ký mới theo tháng"></canvas>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-bordered table-sm align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Tháng</th>
+            <th class="text-end">Số hội viên mới</th>
+          </tr>
+        </thead>
+        <tbody id="new-members-table-body">
+          <tr>
+            <td colspan="2" class="text-center text-muted py-3">Đang tải dữ liệu...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- UC-15.2: Doanh thu theo tháng -->
+<div class="card shadow-sm border-0 mb-4">
+  <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+    <h5 class="card-title fw-bold mb-0">UC-15.2: Thống kê doanh thu theo tháng</h5>
+    <span class="badge bg-light text-dark border">Năm <span class="kpi-year">{{ current_year }}</span></span>
+  </div>
+  <div class="card-body p-4">
+    <div id="revenue-empty-notice" class="alert alert-info d-none mb-3"></div>
+    <div id="revenue-chart-error" class="alert alert-warning d-none mb-3" role="alert"></div>
+    <div id="revenue-chart-wrap" class="mb-4" style="height: 280px;">
+      <canvas id="revenue-chart" aria-label="Biểu đồ doanh thu theo tháng"></canvas>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-bordered table-sm align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Tháng</th>
+            <th class="text-end">Doanh thu (VNĐ)</th>
+          </tr>
+        </thead>
+        <tbody id="revenue-table-body">
+          <tr>
+            <td colspan="2" class="text-center text-muted py-3">Đang tải dữ liệu...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- UC-15.3: Hội viên đang hoạt động -->
+<div class="card shadow-sm border-0">
+  <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+    <h5 class="card-title fw-bold mb-0">UC-15.3: Thống kê hội viên đang hoạt động</h5>
+    <span class="badge bg-success-subtle text-success-emphasis border">Trạng thái hiện tại</span>
+  </div>
+  <div class="card-body p-4">
+    <div id="active-members-chart-error" class="alert alert-warning d-none mb-3" role="alert"></div>
+    <div class="row g-4 align-items-center">
+      <div class="col-lg-5">
+        <div id="active-members-chart-wrap" style="height: 260px;">
+          <canvas id="active-members-chart" aria-label="Biểu đồ hội viên đang hoạt động"></canvas>
+        </div>
+      </div>
+      <div class="col-lg-7">
+        <div class="table-responsive mb-3">
+          <table class="table table-bordered table-sm align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Nhóm trạng thái hội viên còn hạn</th>
+                <th class="text-end">Số hội viên</th>
+              </tr>
+            </thead>
+            <tbody id="active-status-table-body">
+              <tr>
+                <td colspan="2" class="text-center text-muted py-3">Đang tải dữ liệu...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-bordered table-sm align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Phân bổ theo gói tập đang hiệu lực</th>
+                <th class="text-end">Số hội viên</th>
+              </tr>
+            </thead>
+            <tbody id="active-package-table-body">
+              <tr>
+                <td colspan="2" class="text-center text-muted py-3">Đang tải dữ liệu...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
+<script src="{{ url_for('static', filename='js/reports.js') }}" defer></script>
+{% endblock %}

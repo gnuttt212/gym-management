@@ -39,10 +39,16 @@
           {% if role_name == 'ADMIN' %}
             <a class="sidebar-link{% if request.path == url_for('admin.index') %} active{% endif %}"
                href="{{ url_for('admin.index') }}">Tổng quan</a>
+            <a class="sidebar-link{% if request.path.startswith(url_for('admin.staff')) %} active{% endif %}"
+               href="{{ url_for('admin.staff') }}">Quản lý nhân viên</a>
+            <a class="sidebar-link{% if request.path.startswith(url_for('admin.assignments')) %} active{% endif %}"
+               href="{{ url_for('admin.assignments') }}">Phân công HLV</a>
             <a class="sidebar-link{% if request.path == url_for('admin.packages') %} active{% endif %}"
                href="{{ url_for('admin.packages') }}">Quản lý gói tập</a>
             <a class="sidebar-link{% if request.path == url_for('exercise.manage_exercises') %} active{% endif %}"
                href="{{ url_for('exercise.manage_exercises') }}">Quản lý bài tập</a>
+            <a class="sidebar-link{% if request.path == url_for('report.index') %} active{% endif %}"
+               href="{{ url_for('report.index') }}">Báo cáo thống kê</a>
             <a class="sidebar-link{% if request.path == url_for('report.revenue') %} active{% endif %}"
                href="{{ url_for('report.revenue') }}">Báo cáo doanh thu</a>
             <a class="sidebar-link{% if request.path == url_for('admin.settings') %} active{% endif %}"

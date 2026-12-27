@@ -1,6 +1,15 @@
 from decimal import Decimal
 from urllib.parse import urlparse
 
+ROLE_LABELS = {
+    'ADMIN': 'Quản trị viên',
+    'CUSTOMER': 'Khách hàng',
+    'MEMBER': 'Hội viên',
+    'RECEPTIONIST': 'Lễ tân',
+    'CASHIER': 'Thu ngân',
+    'TRAINER': 'Huấn luyện viên',
+}
+
 
 def is_safe_next_url(target: str | None) -> bool:
     """Chỉ chấp nhận đường dẫn nội bộ (bắt đầu bằng '/', không phải '//')."""
