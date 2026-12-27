@@ -471,6 +471,16 @@ class Invoice(BaseModel):
     user = relationship('User', foreign_keys=[user_id])
     subscription = relationship('Subscription', back_populates='invoice')
 
+    @property
+    def display_code(self) -> str:
+        if self.transaction_ref:
+            return self.transaction_ref
+        return f"HD-{self.id}"
+
+    @classmethod
+    def get_by_id(cls, invoice_id: int) -> Invoice | None:
+        return db.session.get(cls, invoice_id)
+
     @classmethod
     def create_invoice(
         cls,
@@ -547,6 +557,9 @@ class Invoice(BaseModel):
                 cls.transaction_ref.ilike(pattern, escape='\\'),
                 cls.payment_method.ilike(pattern, escape='\\'),
                 cast(cls.id, String).ilike(pattern, escape='\\'),
+                func.concat('HD-', cast(cls.id, String)).ilike(
+                    pattern, escape='\\'
+                ),
             ]
             stmt = stmt.where(or_(*conditions))
         if status:
