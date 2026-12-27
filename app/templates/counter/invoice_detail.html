@@ -1,0 +1,177 @@
+{% extends 'base.html' %}
+{% block title %}Chi tiết hóa đơn{% endblock %}
+
+{% block content %}
+<h3 class="page-heading fw-bold mb-3">CHI TIẾT HÓA ĐƠN</h3>
+
+<div class="d-flex flex-wrap gap-2 mb-3">
+  <a class="btn btn-outline-secondary" href="{{ url_for('counter.invoices') }}">Tra cứu hóa đơn</a>
+  <a class="btn btn-outline-primary" href="{{ url_for('counter.index') }}">Thu tiền tại quầy</a>
+</div>
+
+{% set status = invoice.payment_status %}
+{% if status == 'PAID' %}
+  {% set badge = 'bg-success' %}
+{% elif status == 'PENDING' %}
+  {% set badge = 'bg-warning text-dark' %}
+{% elif status == 'FAILED' %}
+  {% set badge = 'bg-danger' %}
+{% else %}
+  {% set badge = 'bg-secondary' %}
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-12 col-lg-6">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body">
+        <h5 class="fw-bold mb-3">Thông tin hóa đơn</h5>
+        <dl class="row mb-0">
+          <dt class="col-sm-4">Mã HĐ</dt>
+          <dd class="col-sm-8 fw-semibold">{{ invoice.display_code }}</dd>
+          <dt class="col-sm-4">Trạng thái</dt>
+          <dd class="col-sm-8"><span class="badge {{ badge }}">{{ status_labels.get(status, status or '—') }}</span></dd>
+          <dt class="col-sm-4">Số tiền</dt>
+          <dd class="col-sm-8">{{ '{:,.0f}'.format(invoice.amount).replace(',', '.') }} đ</dd>
+          <dt class="col-sm-4">Phương thức</dt>
+          <dd class="col-sm-8">{{ payment_method_labels.get(invoice.payment_method, invoice.payment_method or '—') }}</dd>
+          <dt class="col-sm-4">Thời gian tạo</dt>
+          <dd class="col-sm-8">{{ invoice.created_at.strftime('%d/%m/%Y %H:%M') if invoice.created_at else '—' }}</dd>
+          {% if invoice.transaction_ref %}
+            <dt class="col-sm-4">Mã giao dịch</dt>
+            <dd class="col-sm-8">{{ invoice.transaction_ref }}</dd>
+          {% endif %}
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-6">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body">
+        <h5 class="fw-bold mb-3">Thông tin hội viên</h5>
+        {% if invoice.user %}
+          <dl class="row mb-0">
+            <dt class="col-sm-4">Họ tên</dt>
+            <dd class="col-sm-8">{{ invoice.user.full_name }}</dd>
+            <dt class="col-sm-4">Email</dt>
+            <dd class="col-sm-8">{{ invoice.user.email or '—' }}</dd>
+            <dt class="col-sm-4">Số điện thoại</dt>
+            <dd class="col-sm-8">{{ invoice.user.phone or '—' }}</dd>
+          </dl>
+        {% else %}
+          <p class="text-muted mb-0">—</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-6">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body">
+        <h5 class="fw-bold mb-3">Thông tin gói tập</h5>
+        {% if invoice.subscription and invoice.subscription.package %}
+          <dl class="row mb-0">
+            <dt class="col-sm-4">Tên gói</dt>
+            <dd class="col-sm-8">{{ invoice.subscription.package.name }}</dd>
+            <dt class="col-sm-4">Kỳ hạn</dt>
+            <dd class="col-sm-8">{{ invoice.subscription.package.duration_months }} tháng</dd>
+            <dt class="col-sm-4">Ngày bắt đầu</dt>
+            <dd class="col-sm-8">{{ invoice.subscription.start_date.strftime('%d/%m/%Y') if invoice.subscription.start_date else '—' }}</dd>
+            <dt class="col-sm-4">Ngày kết thúc</dt>
+            <dd class="col-sm-8">{{ invoice.subscription.end_date.strftime('%d/%m/%Y') if invoice.subscription.end_date else '—' }}</dd>
+            <dt class="col-sm-4">Trạng thái gói</dt>
+            <dd class="col-sm-8">{{ subscription_status_labels.get(invoice.subscription.status, invoice.subscription.status or '—') }}</dd>
+            <dt class="col-sm-4">Huấn luyện viên</dt>
+            <dd class="col-sm-8">{{ invoice.subscription.trainer.user.full_name if invoice.subscription.trainer and invoice.subscription.trainer.user else '—' }}</dd>
+          </dl>
+        {% else %}
+          <p class="text-muted mb-0">—</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-6">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body">
+        <h5 class="fw-bold mb-3">Chi tiết giao dịch</h5>
+        {% if gateway_details %}
+          <dl class="row mb-0">
+            {% for label, value in gateway_details %}
+              <dt class="col-sm-5">{{ label }}</dt>
+              <dd class="col-sm-7">{{ value }}</dd>
+            {% endfor %}
+          </dl>
+        {% elif invoice.payment_method == 'STRIPE' %}
+          <p class="text-muted mb-0">Không có thông tin cổng thanh toán bổ sung.</p>
+        {% else %}
+          <p class="text-muted mb-0">Giao dịch được thực hiện tại quầy.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0 mt-3">
+  <div class="card-body">
+    <h5 class="fw-bold mb-3">Lịch sử thanh toán của {{ invoice.user.full_name if invoice.user else '' }}</h5>
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Mã HĐ</th>
+            <th>Gói tập</th>
+            <th>Số tiền</th>
+            <th>Phương thức</th>
+            <th>Trạng thái</th>
+            <th>Thời gian</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in history %}
+            <tr{% if item.id == invoice.id %} class="table-primary"{% endif %}>
+              <td class="fw-semibold">
+                <a class="text-decoration-none"
+                   href="{{ url_for('counter.invoice_detail', invoice_id=item.id) }}">{{ item.display_code }}</a>
+                {% if item.id == invoice.id %}<span class="badge bg-primary ms-1">Đang xem</span>{% endif %}
+              </td>
+              <td>
+                {% if item.subscription and item.subscription.package %}
+                  {{ item.subscription.package.name }}
+                {% else %}
+                  —
+                {% endif %}
+              </td>
+              <td>{{ '{:,.0f}'.format(item.amount).replace(',', '.') }} đ</td>
+              <td>{{ payment_method_labels.get(item.payment_method, item.payment_method or '—') }}</td>
+              <td>
+                {% set item_status = item.payment_status %}
+                {% if item_status == 'PAID' %}
+                  {% set item_badge = 'bg-success' %}
+                {% elif item_status == 'PENDING' %}
+                  {% set item_badge = 'bg-warning text-dark' %}
+                {% elif item_status == 'FAILED' %}
+                  {% set item_badge = 'bg-danger' %}
+                {% else %}
+                  {% set item_badge = 'bg-secondary' %}
+                {% endif %}
+                <span class="badge {{ item_badge }}">{{ status_labels.get(item_status, item_status or '—') }}</span>
+              </td>
+              <td>{{ item.created_at.strftime('%d/%m/%Y %H:%M') if item.created_at else '—' }}</td>
+              <td>
+                <a class="btn btn-sm btn-outline-primary"
+                   href="{{ url_for('counter.invoice_detail', invoice_id=item.id) }}">Xem</a>
+              </td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="7" class="text-center text-muted py-4">Không có hóa đơn nào.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
