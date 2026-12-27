@@ -1,0 +1,166 @@
+{% extends 'base.html' %}
+{% block title %}Đăng ký tại quầy{% endblock %}
+
+{% block content %}
+<h3 class="page-heading fw-bold mb-3">LỄ TÂN - ĐĂNG KÝ TẠI QUẦY</h3>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-header bg-white py-3">
+        <h5 class="card-title fw-bold mb-0">Thông tin khách hàng</h5>
+      </div>
+      <div class="card-body p-4">
+        <form method="GET" action="{{ url_for('counter.index') }}"
+              id="customer-search-form" class="mb-4">
+          <label for="q" class="form-label fw-semibold">Tìm khách hàng</label>
+          <div class="input-group mb-3">
+            <input type="text" class="form-control" id="q" name="q"
+                   value="{{ search_query }}" placeholder="Nhập tên hoặc SĐT">
+            <button type="submit" class="btn btn-outline-primary">Tìm</button>
+          </div>
+          <label for="customer_id" class="form-label fw-semibold">Chọn khách hàng</label>
+          <select class="form-select" id="customer_id" name="customer_id">
+            <option value="">Chọn khách hàng</option>
+            {% for customer in search_results %}
+              <option value="{{ customer.id }}"
+                {% if selected_customer and selected_customer.id == customer.id %}selected{% endif %}>
+                {{ customer.full_name }} - {{ customer.phone }} - {{ customer.email }}
+              </option>
+            {% endfor %}
+          </select>
+        </form>
+
+        {% if selected_customer %}
+          <div class="border rounded p-3 mb-4 bg-light">
+            <div class="fw-bold">{{ selected_customer.full_name }}</div>
+            <div class="small text-muted">Email: {{ selected_customer.email }}</div>
+            <div class="small text-muted">SĐT: {{ selected_customer.phone }}</div>
+            {% if valid_subscription %}
+              <div class="small mt-2">
+                Gói hiện tại: <strong>{{ valid_subscription.package.name }}</strong>
+                - Hết hạn: {{ valid_subscription.end_date.strftime('%d/%m/%Y') }}
+              </div>
+            {% endif %}
+            {% if selected_customer.status == 'LOCKED' %}
+              <div class="alert alert-danger mt-3 mb-0" role="alert">
+                Tài khoản khách hàng đang bị khóa.
+              </div>
+            {% endif %}
+            {% if pending_request %}
+              <div class="alert alert-warning mt-3 mb-0" role="alert">
+                Khách hàng đang có yêu cầu thanh toán tại quầy chờ xử lý.
+                Mã yêu cầu: <strong>{{ pending_code }}</strong>.
+              </div>
+            {% endif %}
+          </div>
+        {% endif %}
+
+        <h6 class="fw-bold mb-3">Tạo khách hàng mới</h6>
+        <form method="POST" action="{{ url_for('counter.create_customer') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label for="full_name" class="form-label">Họ và tên</label>
+              <input type="text" class="form-control" id="full_name" name="full_name"
+                     maxlength="100" required value="{{ form_data.get('full_name', '') }}">
+            </div>
+            <div class="col-md-6">
+              <label for="gender" class="form-label">Giới tính</label>
+              <select class="form-select" id="gender" name="gender" required>
+                <option value="">Chọn giới tính</option>
+                {% for option in ('Nam', 'Nữ', 'Khác') %}
+                  <option value="{{ option }}" {% if form_data.get('gender') == option %}selected{% endif %}>{{ option }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label for="birth_year" class="form-label">Năm sinh</label>
+              <input type="text" class="form-control" id="birth_year" name="birth_year"
+                     placeholder="Ví dụ: 1998" required value="{{ form_data.get('birth_year', '') }}">
+            </div>
+            <div class="col-md-6">
+              <label for="phone" class="form-label">Số điện thoại</label>
+              <input type="text" class="form-control" id="phone" name="phone"
+                     maxlength="20" required value="{{ form_data.get('phone', '') }}">
+            </div>
+            <div class="col-12">
+              <label for="email" class="form-label">Email</label>
+              <input type="text" class="form-control" id="email" name="email"
+                     maxlength="120" required value="{{ form_data.get('email', '') }}">
+            </div>
+            <div class="col-md-6">
+              <label for="password" class="form-label">Mật khẩu</label>
+              <input type="password" class="form-control" id="password" name="password" required>
+            </div>
+            <div class="col-md-6">
+              <label for="confirm_password" class="form-label">Xác nhận mật khẩu</label>
+              <input type="password" class="form-control" id="confirm_password"
+                     name="confirm_password" required>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary w-100 fw-semibold mt-3">
+            Tạo khách hàng
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-header bg-white py-3">
+        <h5 class="card-title fw-bold mb-0">Chọn gói tập</h5>
+      </div>
+      <div class="card-body p-4">
+        {% if active_packages %}
+          <form method="POST" action="{{ url_for('counter.create_request') }}"
+                id="request-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {% if selected_customer %}
+              <input type="hidden" name="customer_id" value="{{ selected_customer.id }}">
+            {% endif %}
+            <div class="mb-3">
+              <label for="package_id" class="form-label fw-semibold">Gói tập</label>
+              <select class="form-select" id="package_id" name="package_id">
+                {% for pkg in active_packages %}
+                  <option value="{{ pkg.id }}"
+                          data-price="{{ pkg.price|int }}"
+                          data-end-date="{{ projected_end_dates[pkg.id].strftime('%d/%m/%Y') }}">
+                    {{ pkg.name }} - {{ '{:,.0f}'.format(pkg.price).replace(',', '.') }} đ ({{ pkg.duration_months }} tháng)
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+            {% set default_pkg = active_packages[0] %}
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Ngày kết thúc dự kiến</label>
+              <input type="text" class="form-control" id="projected-end-date" readonly
+                     value="{{ projected_end_dates[default_pkg.id].strftime('%d/%m/%Y') }}">
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Tổng tiền</label>
+              <input type="text" class="form-control fw-bold" id="total-price" readonly
+                     value="{{ '{:,.0f}'.format(default_pkg.price).replace(',', '.') }} đ">
+            </div>
+            <button type="submit" id="create-request-btn"
+                    class="btn btn-primary w-100 fw-semibold"
+                    {% if not selected_customer or selected_customer.status == 'LOCKED' or pending_request %}disabled{% endif %}>
+              Tạo yêu cầu thanh toán
+            </button>
+            <p class="text-muted small mt-3 mb-0">
+              Yêu cầu sẽ được chuyển đến thu ngân để xác nhận thanh toán.
+            </p>
+          </form>
+        {% else %}
+          <div class="alert alert-secondary mb-0">Hiện chưa có gói tập nào đang được bán.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/counter.js') }}" defer></script>
+{% endblock %}

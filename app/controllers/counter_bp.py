@@ -1,11 +1,208 @@
-from flask import Blueprint, render_template
+from datetime import date
+
+from dateutil.relativedelta import relativedelta
+from flask import (
+    Blueprint,
+    flash,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
+from flask_login import current_user
+from sqlalchemy.exc import IntegrityError
+
+from app.models import Package, Subscription, User, UserRoleEnum
+from app.services import counter_service
+from app.utils.db import db_transaction
+from app.utils.decorators import role_required
+from app.utils.validation import validate_registration
 
 counter_bp = Blueprint('counter', __name__, url_prefix='/counter')
 
+_CUSTOMER_ROLES = (UserRoleEnum.CUSTOMER, UserRoleEnum.MEMBER)
+_DEFAULT_FORM_DATA = {
+    'full_name': '',
+    'email': '',
+    'phone': '',
+    'gender': '',
+    'birth_year': '',
+}
+
+
+def _parse_positive_int(raw: str) -> int | None:
+    text = raw.strip()
+    if not text or not (text.isascii() and text.isdigit()):
+        return None
+    try:
+        value = int(text)
+    except ValueError:
+        return None
+    return value if value >= 1 else None
+
+
+def _receptionist_context(q, customer_id, form_data=None) -> dict:
+    raw_customer_id = '' if customer_id is None else str(customer_id)
+    parsed_id = _parse_positive_int(raw_customer_id)
+    selected_customer = None
+    if parsed_id is not None:
+        candidate = User.get_by_id(parsed_id)
+        if candidate is not None and candidate.role in _CUSTOMER_ROLES:
+            selected_customer = candidate
+    search_results = User.search_customers(q)
+    if selected_customer is not None and all(
+        user.id != selected_customer.id for user in search_results
+    ):
+        search_results.insert(0, selected_customer)
+    active_packages = Package.get_active_packages()
+    valid_subscription = None
+    pending_request = None
+    pending_code = None
+    if selected_customer is not None:
+        valid_subscription = Subscription.get_latest_valid_by_member(
+            selected_customer.id
+        )
+        pending_request = Subscription.get_pending_payment_by_user(
+            selected_customer.id
+        )
+        if pending_request is not None:
+            pending_code = Subscription.get_pending_code(pending_request.id)
+    base_date = (
+        valid_subscription.end_date
+        if valid_subscription is not None and valid_subscription.end_date
+        else date.today()
+    )
+    projected_end_dates = {
+        pkg.id: base_date + relativedelta(months=pkg.duration_months)
+        for pkg in active_packages
+    }
+    context_form = dict(_DEFAULT_FORM_DATA)
+    if form_data:
+        for key in context_form:
+            context_form[key] = form_data.get(key, '')
+    return {
+        'active_packages': active_packages,
+        'search_results': search_results,
+        'selected_customer': selected_customer,
+        'valid_subscription': valid_subscription,
+        'pending_request': pending_request,
+        'pending_code': pending_code,
+        'projected_end_dates': projected_end_dates,
+        'search_query': q or '',
+        'form_data': context_form,
+        'today': date.today(),
+    }
+
 
 @counter_bp.route('/')
+@role_required(UserRoleEnum.RECEPTIONIST, UserRoleEnum.CASHIER)
 def index():
+    if current_user.role == UserRoleEnum.CASHIER:
+        return (
+            render_template('errors/placeholder.html', title='Quầy giao dịch'),
+            501,
+        )
+    q = request.args.get('q', '').strip()
+    customer_id = request.args.get('customer_id', '')
+    context = _receptionist_context(q, customer_id)
+    return render_template('counter/receptionist.html', **context)
+
+
+def _render_receptionist_error(form_data):
+    context = _receptionist_context('', '', form_data)
     return (
-        render_template('errors/placeholder.html', title='Quầy giao dịch'),
-        501,
+        render_template('counter/receptionist.html', **context),
+        422,
     )
+
+
+@counter_bp.route('/customers', methods=['POST'])
+@role_required(UserRoleEnum.RECEPTIONIST)
+def create_customer():
+    form_data = {
+        'full_name': request.form.get('full_name', '').strip(),
+        'email': request.form.get('email', '').strip(),
+        'phone': request.form.get('phone', '').strip(),
+        'gender': request.form.get('gender', '').strip(),
+        'birth_year': request.form.get('birth_year', '').strip(),
+    }
+    password = request.form.get('password', '')
+    confirm_password = request.form.get('confirm_password', '')
+    error, birth_year = validate_registration(
+        form_data, password, confirm_password
+    )
+    if error is None and User.get_by_email(form_data['email']):
+        error = 'Email này đã được đăng ký. Vui lòng sử dụng email khác.'
+    if error is not None:
+        flash(error, 'danger')
+        return _render_receptionist_error(form_data)
+
+    try:
+        with db_transaction():
+            user = User.register_customer(
+                full_name=form_data['full_name'],
+                email=form_data['email'],
+                password=password,
+                phone=form_data['phone'],
+                gender=form_data['gender'],
+                birth_year=birth_year,
+                avatar=None,
+            )
+            new_id = user.id
+            new_name = user.full_name
+    except IntegrityError:
+        flash(
+            'Email này đã được đăng ký. Vui lòng sử dụng email khác.',
+            'danger',
+        )
+        return _render_receptionist_error(form_data)
+
+    flash(f'Đã tạo khách hàng {new_name}.', 'success')
+    return redirect(url_for('counter.index', customer_id=new_id))
+
+
+@counter_bp.route('/requests', methods=['POST'])
+@role_required(UserRoleEnum.RECEPTIONIST)
+def create_request():
+    customer_id = _parse_positive_int(
+        request.form.get('customer_id', '')
+    )
+    package_id = _parse_positive_int(request.form.get('package_id', ''))
+    if customer_id is None or package_id is None:
+        flash('Dữ liệu yêu cầu thanh toán không hợp lệ.', 'warning')
+        return redirect(url_for('counter.index'))
+
+    status = counter_service.create_payment_request(customer_id, package_id)
+    if status == 'created':
+        customer = User.get_by_id(customer_id)
+        package = Package.get_by_id(package_id)
+        customer_name = customer.full_name if customer else 'khách hàng'
+        package_name = package.name if package else 'gói tập'
+        flash(
+            f'Đã tạo yêu cầu thanh toán cho {customer_name} - '
+            f'{package_name}.',
+            'success',
+        )
+        return redirect(url_for('counter.index', customer_id=customer_id))
+    if status == 'already_pending':
+        flash('Khách hàng đã có yêu cầu chờ thanh toán.', 'warning')
+        return redirect(url_for('counter.index', customer_id=customer_id))
+    if status == 'customer_locked':
+        flash(
+            'Tài khoản khách hàng đang bị khóa, không thể tạo yêu cầu '
+            'thanh toán.',
+            'danger',
+        )
+        return redirect(url_for('counter.index', customer_id=customer_id))
+    if status == 'package_inactive':
+        flash('Gói tập đã ngừng kinh doanh.', 'warning')
+    elif status == 'package_not_found':
+        flash('Gói tập không tồn tại.', 'danger')
+    elif status == 'customer_not_found':
+        flash('Không tìm thấy khách hàng.', 'warning')
+    elif status == 'invalid_customer_role':
+        flash(
+            'Chỉ có thể tạo yêu cầu cho khách hàng hoặc hội viên.',
+            'warning',
+        )
+    return redirect(url_for('counter.index'))
