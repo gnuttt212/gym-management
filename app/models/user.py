@@ -75,7 +75,9 @@ class User(UserMixin, BaseModel):
     def get_by_id(cls, user_id: int, for_update: bool = False) -> User | None:
         stmt = select(cls).where(cls.id == user_id)
         if for_update:
-            stmt = stmt.with_for_update()
+            stmt = stmt.with_for_update().execution_options(
+                populate_existing=True
+            )
         return db.session.execute(stmt).scalar_one_or_none()
 
     @classmethod

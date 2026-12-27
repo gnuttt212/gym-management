@@ -59,6 +59,8 @@
         <h6 class="fw-bold mb-3">Tạo khách hàng mới</h6>
         <form method="POST" action="{{ url_for('counter.create_customer') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="q" value="{{ search_query }}">
+          <input type="hidden" name="customer_id" value="{{ selected_customer.id if selected_customer else '' }}">
           <div class="row g-3">
             <div class="col-md-6">
               <label for="full_name" class="form-label">Họ và tên</label>

@@ -123,8 +123,8 @@ def index():
     return render_template('counter/receptionist.html', **context)
 
 
-def _render_receptionist_error(form_data):
-    context = _receptionist_context('', '', form_data)
+def _render_receptionist_error(form_data, q='', customer_id=''):
+    context = _receptionist_context(q, customer_id, form_data)
     return (
         render_template('counter/receptionist.html', **context),
         422,
@@ -143,6 +143,8 @@ def create_customer():
     }
     password = request.form.get('password', '')
     confirm_password = request.form.get('confirm_password', '')
+    q = request.form.get('q', '').strip()
+    customer_id = request.form.get('customer_id', '').strip()
     error, birth_year = validate_registration(
         form_data, password, confirm_password
     )
@@ -150,7 +152,7 @@ def create_customer():
         error = 'Email này đã được đăng ký. Vui lòng sử dụng email khác.'
     if error is not None:
         flash(error, 'danger')
-        return _render_receptionist_error(form_data)
+        return _render_receptionist_error(form_data, q, customer_id)
 
     try:
         with db_transaction():
@@ -170,7 +172,7 @@ def create_customer():
             'Email này đã được đăng ký. Vui lòng sử dụng email khác.',
             'danger',
         )
-        return _render_receptionist_error(form_data)
+        return _render_receptionist_error(form_data, q, customer_id)
 
     flash(f'Đã tạo khách hàng {new_name}.', 'success')
     return redirect(url_for('counter.index', customer_id=new_id))

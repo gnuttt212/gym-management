@@ -63,11 +63,10 @@ def create_payment_request(customer_id: int, package_id: int) -> str:
 
 
 def cancel_payment(subscription_id: int) -> str:
-    subscription = Subscription.get_by_id(subscription_id)
-    if subscription is None:
-        return "not_found"
-    user_id = subscription.user_id
     with db_transaction():
+        user_id = Subscription.get_user_id(subscription_id)
+        if user_id is None:
+            return "not_found"
         user = User.get_by_id(user_id, for_update=True)
         if user is None:
             return "not_found"
@@ -82,12 +81,11 @@ def confirm_payment(
 ) -> CounterPaymentResult:
     if payment_method not in ALLOWED_COUNTER_METHODS:
         return CounterPaymentResult(status="invalid_payment_method")
-    subscription = Subscription.get_by_id(subscription_id)
-    if subscription is None:
-        return CounterPaymentResult(status="not_found")
-    user_id = subscription.user_id
     try:
         with db_transaction():
+            user_id = Subscription.get_user_id(subscription_id)
+            if user_id is None:
+                return CounterPaymentResult(status="not_found")
             user = User.get_by_id(user_id, for_update=True)
             if user is None:
                 return CounterPaymentResult(status="not_found")

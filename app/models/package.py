@@ -154,7 +154,14 @@ class Subscription(BaseModel):
     ) -> Subscription | None:
         stmt = select(cls).where(cls.id == subscription_id)
         if for_update:
-            stmt = stmt.with_for_update()
+            stmt = stmt.with_for_update().execution_options(
+                populate_existing=True
+            )
+        return db.session.execute(stmt).scalar_one_or_none()
+
+    @classmethod
+    def get_user_id(cls, subscription_id: int) -> int | None:
+        stmt = select(cls.user_id).where(cls.id == subscription_id)
         return db.session.execute(stmt).scalar_one_or_none()
 
     @classmethod
@@ -173,7 +180,9 @@ class Subscription(BaseModel):
             .limit(1)
         )
         if for_update:
-            stmt = stmt.with_for_update()
+            stmt = stmt.with_for_update().execution_options(
+                populate_existing=True
+            )
         return db.session.scalars(stmt).first()
 
     @classmethod
@@ -216,7 +225,9 @@ class Subscription(BaseModel):
             .limit(1)
         )
         if for_update:
-            stmt = stmt.with_for_update()
+            stmt = stmt.with_for_update().execution_options(
+                populate_existing=True
+            )
         return db.session.scalars(stmt).first()
 
     @classmethod
@@ -283,6 +294,7 @@ class Subscription(BaseModel):
                 cls.status == PENDING_PAYMENT,
             )
             .with_for_update()
+            .execution_options(populate_existing=True)
         )
         pending = list(db.session.scalars(stmt).all())
         for subscription in pending:
