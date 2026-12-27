@@ -85,6 +85,10 @@
     </div>
   </div>
 {% else %}
+  <div class="d-flex justify-content-end mb-2">
+    <a class="btn btn-outline-secondary btn-sm"
+       href="{{ url_for('counter.invoices', q=search_query or None) }}">Tra cứu đầy đủ</a>
+  </div>
   <div class="card shadow-sm border-0">
     <div class="card-body p-0">
       <div class="table-responsive">
@@ -98,6 +102,7 @@
               <th>Phương thức</th>
               <th>Thời gian</th>
               <th>Trạng thái</th>
+              <th>Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -117,10 +122,14 @@
                 <td>{{ invoice.payment_method or '' }}</td>
                 <td>{{ invoice.created_at.strftime('%d/%m/%Y %H:%M') if invoice.created_at else '' }}</td>
                 <td><span class="badge bg-success">Đã thanh toán</span></td>
+                <td>
+                  <a class="btn btn-sm btn-outline-primary"
+                     href="{{ url_for('counter.invoice_detail', invoice_id=invoice.id) }}">Xem chi tiết</a>
+                </td>
               </tr>
             {% else %}
               <tr>
-                <td colspan="7" class="text-center text-muted py-4">
+                <td colspan="8" class="text-center text-muted py-4">
                   {% if search_query %}
                     Không tìm thấy hóa đơn phù hợp.
                   {% else %}

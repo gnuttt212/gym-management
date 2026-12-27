@@ -57,6 +57,8 @@
                href="{{ url_for('main.index') }}">Tổng quan</a>
             <a class="sidebar-link{% if request.path == url_for('counter.index') %} active{% endif %}"
                href="{{ url_for('counter.index') }}">Thu tiền tại quầy</a>
+            <a class="sidebar-link{% if request.path == url_for('counter.invoices') or request.path.startswith(url_for('counter.invoices') ~ '/') %} active{% endif %}"
+               href="{{ url_for('counter.invoices') }}">Tra cứu hóa đơn</a>
           {% elif role_name == 'TRAINER' %}
             <a class="sidebar-link{% if request.path == url_for('main.index') %} active{% endif %}"
                href="{{ url_for('main.index') }}">Tổng quan</a>
