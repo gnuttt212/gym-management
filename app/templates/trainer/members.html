@@ -61,7 +61,7 @@
                 </td>
                 <td class="text-end">
                   <a class="btn btn-primary btn-sm"
-                     href="/workout-plans/create?member_id={{ row.member.id }}">
+                     href="{{ url_for('workout.create_plan', member_id=row.member.id) }}">
                     {% if row.active_plan %}Cập nhật kế hoạch{% else %}Lập kế hoạch{% endif %}
                   </a>
                 </td>
