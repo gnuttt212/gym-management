@@ -20,6 +20,12 @@ from sqlalchemy.orm import relationship
 
 from app.extensions import db
 from app.models.base import BaseModel
+from app.utils.cache import (
+    ACTIVE_EXERCISES_CACHE_KEY,
+    delete_cached_key,
+    get_cached_json,
+    set_cached_json,
+)
 
 
 class WorkoutPlan(BaseModel):
@@ -152,14 +158,45 @@ class Exercise(BaseModel):
 
     workout_details = relationship('WorkoutDetail', back_populates='exercise')
 
+    @staticmethod
+    def _to_cache_dict(exercise: Exercise) -> dict:
+        return {
+            'id': exercise.id,
+            'name': exercise.name,
+            'muscle_group': exercise.muscle_group,
+            'description': exercise.description,
+            'is_active': bool(exercise.is_active),
+        }
+
+    @classmethod
+    def _from_cache_dict(cls, data: dict) -> Exercise:
+        return cls(
+            id=int(data['id']),
+            name=data['name'],
+            muscle_group=data.get('muscle_group'),
+            description=data.get('description'),
+            is_active=bool(data.get('is_active', True)),
+        )
+
     @classmethod
     def get_active(cls) -> list[Exercise]:
+        cached = get_cached_json(ACTIVE_EXERCISES_CACHE_KEY)
+        if isinstance(cached, list):
+            try:
+                return [cls._from_cache_dict(item) for item in cached]
+            except (KeyError, TypeError, ValueError):
+                delete_cached_key(ACTIVE_EXERCISES_CACHE_KEY)
         stmt = (
             select(cls)
             .where(cls.is_active.is_(True))
             .order_by(cls.name, cls.id)
         )
-        return list(db.session.scalars(stmt).all())
+        exercises = list(db.session.scalars(stmt).all())
+        set_cached_json(
+            ACTIVE_EXERCISES_CACHE_KEY,
+            [cls._to_cache_dict(exercise) for exercise in exercises],
+        )
+        return exercises
 
     @classmethod
     def get_all(cls) -> list[Exercise]:
