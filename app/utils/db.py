@@ -12,3 +12,13 @@ def db_transaction():
     except Exception:
         db.session.rollback()
         raise
+
+
+@contextmanager
+def db_read_session():
+    """Bảo vệ truy vấn đọc: rollback nếu xảy ra lỗi và re-raise."""
+    try:
+        yield
+    except Exception:
+        db.session.rollback()
+        raise
