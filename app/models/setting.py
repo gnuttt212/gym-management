@@ -4,6 +4,11 @@ from sqlalchemy import Column, String, select
 
 from app.extensions import db
 from app.models.base import BaseModel
+from app.utils.cache import (
+    SETTING_MAX_WORKOUT_DAYS_CACHE_KEY,
+    get_cached_json,
+    set_cached_json,
+)
 
 MAX_WORKOUT_DAYS_KEY = 'MAX_WORKOUT_DAYS'
 DEFAULT_MAX_WORKOUT_DAYS = 5
@@ -28,13 +33,18 @@ class Setting(BaseModel):
 
     @classmethod
     def get_max_workout_days(cls) -> int:
+        cached = get_cached_json(SETTING_MAX_WORKOUT_DAYS_CACHE_KEY)
+        if isinstance(cached, int) and not isinstance(cached, bool):
+            return cached
         raw_value = cls.get_value(
             MAX_WORKOUT_DAYS_KEY, str(DEFAULT_MAX_WORKOUT_DAYS)
         )
         try:
-            return int(raw_value)
+            value = int(raw_value)
         except (TypeError, ValueError):
-            return DEFAULT_MAX_WORKOUT_DAYS
+            value = DEFAULT_MAX_WORKOUT_DAYS
+        set_cached_json(SETTING_MAX_WORKOUT_DAYS_CACHE_KEY, value)
+        return value
 
     @classmethod
     def get_all(cls) -> list[Setting]:

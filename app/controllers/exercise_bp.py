@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.models.user import UserRoleEnum
 from app.models.workout import Exercise, WorkoutDetail
+from app.utils.cache import ACTIVE_EXERCISES_CACHE_KEY, delete_cached_key
 from app.utils.db import db_transaction
 from app.utils.decorators import role_required
 
@@ -139,6 +140,7 @@ def save_exercise():
             422,
         )
 
+    delete_cached_key(ACTIVE_EXERCISES_CACHE_KEY)
     if editing is None:
         flash('Đã thêm bài tập.', 'success')
     else:
@@ -175,6 +177,7 @@ def delete_exercise(exercise_id: str):
         )
         return redirect(url_for('exercise.manage_exercises'))
 
+    delete_cached_key(ACTIVE_EXERCISES_CACHE_KEY)
     if was_deleted:
         flash('Đã xóa bài tập khỏi danh mục.', 'success')
     else:

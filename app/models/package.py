@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from sqlalchemy import (
     JSON,
@@ -26,6 +26,12 @@ from app.extensions import db
 from app.models.base import BaseModel
 from app.models.user import User
 from app.utils import to_decimal
+from app.utils.cache import (
+    ACTIVE_PACKAGES_CACHE_KEY,
+    delete_cached_key,
+    get_cached_json,
+    set_cached_json,
+)
 from app.utils.search import escape_like
 
 PENDING_PAYMENT = "PENDING_PAYMENT"
@@ -60,14 +66,47 @@ class Package(BaseModel):
 
     subscriptions = relationship('Subscription', back_populates='package')
 
+    @staticmethod
+    def _to_cache_dict(package: Package) -> dict:
+        return {
+            'id': package.id,
+            'name': package.name,
+            'duration_months': package.duration_months,
+            'price': str(package.price),
+            'description': package.description,
+            'is_active': bool(package.is_active),
+        }
+
+    @classmethod
+    def _from_cache_dict(cls, data: dict) -> Package:
+        return cls(
+            id=int(data['id']),
+            name=data['name'],
+            duration_months=int(data['duration_months']),
+            price=to_decimal(data['price']),
+            description=data.get('description'),
+            is_active=bool(data.get('is_active', True)),
+        )
+
     @classmethod
     def get_active_packages(cls) -> list[Package]:
+        cached = get_cached_json(ACTIVE_PACKAGES_CACHE_KEY)
+        if isinstance(cached, list):
+            try:
+                return [cls._from_cache_dict(item) for item in cached]
+            except (KeyError, TypeError, ValueError, InvalidOperation):
+                delete_cached_key(ACTIVE_PACKAGES_CACHE_KEY)
         stmt = (
             select(cls)
             .where(cls.is_active.is_(True))
             .order_by(cls.duration_months, cls.id)
         )
-        return list(db.session.scalars(stmt).all())
+        packages = list(db.session.scalars(stmt).all())
+        set_cached_json(
+            ACTIVE_PACKAGES_CACHE_KEY,
+            [cls._to_cache_dict(package) for package in packages],
+        )
+        return packages
 
     @classmethod
     def get_all_packages(cls) -> list[Package]:

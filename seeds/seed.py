@@ -30,6 +30,12 @@ from app.models import (  # noqa: E402
     WorkoutDetail,
     WorkoutPlan,
 )
+from app.utils.cache import (  # noqa: E402
+    ACTIVE_EXERCISES_CACHE_KEY,
+    ACTIVE_PACKAGES_CACHE_KEY,
+    SETTING_MAX_WORKOUT_DAYS_CACHE_KEY,
+    delete_cached_key,
+)
 from app.utils.db import db_transaction  # noqa: E402
 
 # Chỉ dùng cho môi trường dev khi chưa cấu hình SEED_DEFAULT_PASSWORD.
@@ -361,6 +367,10 @@ def seed_database(app) -> None:
             )
 
             _seed_workout_plan(member1, trainer1, exercises)
+
+        delete_cached_key(SETTING_MAX_WORKOUT_DAYS_CACHE_KEY)
+        delete_cached_key(ACTIVE_PACKAGES_CACHE_KEY)
+        delete_cached_key(ACTIVE_EXERCISES_CACHE_KEY)
 
     if not configured_password:
         print(

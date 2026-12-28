@@ -27,6 +27,11 @@ from app.services.staff_service import (
 )
 from app.services.trainer_service import manual_assign_trainer
 from app.utils import ROLE_LABELS, to_decimal
+from app.utils.cache import (
+    ACTIVE_PACKAGES_CACHE_KEY,
+    SETTING_MAX_WORKOUT_DAYS_CACHE_KEY,
+    delete_cached_key,
+)
 from app.utils.db import db_transaction
 from app.utils.decorators import role_required
 
@@ -476,6 +481,7 @@ def settings():
                 value,
                 'Số ngày tập tối đa mỗi tuần',
             )
+        delete_cached_key(SETTING_MAX_WORKOUT_DAYS_CACHE_KEY)
         flash(
             f'Đã cập nhật giới hạn ngày tập: {value} ngày/tuần.',
             'success',
@@ -571,6 +577,7 @@ def save_package():
         )
         return _render_packages_page(form_data, editing_package, 422)
 
+    delete_cached_key(ACTIVE_PACKAGES_CACHE_KEY)
     if editing_package is None:
         flash('Đã thêm gói tập.', 'success')
     else:
@@ -598,6 +605,7 @@ def toggle_package(package_id: str):
             package.description,
             not was_active,
         )
+    delete_cached_key(ACTIVE_PACKAGES_CACHE_KEY)
 
     if was_active:
         flash('Đã ngừng áp dụng gói tập.', 'success')
