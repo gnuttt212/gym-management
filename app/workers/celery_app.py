@@ -5,6 +5,8 @@ import os
 from celery import Celery, Task
 from dotenv import load_dotenv
 
+from app.utils.redis_url import resolve_celery_broker_url
+
 load_dotenv()
 
 TASK_RETRY_OPTIONS = {
@@ -26,14 +28,12 @@ def _sync_broker_env(url: str) -> None:
 
 
 def _broker_url_from_env() -> str:
-    raw = os.environ.get('CELERY_BROKER_URL', '')
-    explicit = raw.strip()
-    if explicit:
-        url = explicit
-    else:
-        host = os.environ.get('REDIS_HOST', 'localhost')
-        port = os.environ.get('REDIS_PORT', '6379')
-        url = f'redis://{host}:{port}/0'
+    url = resolve_celery_broker_url(
+        os.environ.get('CELERY_BROKER_URL', ''),
+        os.environ.get('REDIS_URL', ''),
+        os.environ.get('REDIS_HOST', 'localhost'),
+        os.environ.get('REDIS_PORT', '6379'),
+    )
     _sync_broker_env(url)
     return url
 
