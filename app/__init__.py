@@ -1,10 +1,11 @@
 import os
 
 import redis as redis_lib
-from flask import Flask
+from flask import Flask, request
 
 from .config import config_by_name
 from .extensions import csrf, db, login_manager, mail, migrate, sess
+from .utils import ROLE_LABELS, set_no_store_headers
 
 
 def create_app(config_name: str | None = None) -> Flask:
@@ -68,6 +69,16 @@ def create_app(config_name: str | None = None) -> Flask:
     from .errors import register_error_handlers
 
     register_error_handlers(app)
+
+    app.jinja_env.filters['role_label'] = lambda role: ROLE_LABELS.get(
+        getattr(role, 'name', str(role)), str(role)
+    )
+
+    @app.after_request
+    def _ensure_report_api_no_store(response):
+        if request.path.startswith('/api/reports/'):
+            set_no_store_headers(response)
+        return response
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)

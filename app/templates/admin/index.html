@@ -4,10 +4,52 @@
 {% block content %}
 <div class="mb-4">
   <h3 class="fw-bold mb-1">Trung tâm quản trị</h3>
-  <p class="text-muted mb-0">Cấu hình và quản lý danh mục nền cho hệ thống phòng tập.</p>
+  <p class="text-muted mb-0">Quản lý nhân sự, phân công huấn luyện viên, danh mục và báo cáo thống kê.</p>
 </div>
 
 <div class="row g-4">
+  <div class="col-md-4">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body p-4 d-flex flex-column">
+        <h5 class="card-title fw-bold">Nhân viên nội bộ</h5>
+        <p class="text-muted flex-grow-1 mb-3">
+          <strong>{{ active_staff_count }}/{{ staff_count }} nhân viên đang hoạt động</strong>
+        </p>
+        <a href="{{ url_for('admin.staff') }}" class="btn btn-primary align-self-start">
+          Quản lý nhân viên
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-4">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body p-4 d-flex flex-column">
+        <h5 class="card-title fw-bold">Phân công HLV</h5>
+        <p class="text-muted flex-grow-1 mb-3">
+          Đang chờ phân công: <strong>{{ pending_assignment_count }} gói tập</strong>
+        </p>
+        <a href="{{ url_for('admin.assignments') }}" class="btn btn-primary align-self-start">
+          Phân công thủ công
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-4">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body p-4 d-flex flex-column">
+        <h5 class="card-title fw-bold">Báo cáo thống kê</h5>
+        <p class="text-muted flex-grow-1 mb-3">
+          Theo dõi hội viên mới, doanh thu theo tháng và hội viên đang hoạt động.
+        </p>
+        <a href="{{ url_for('report.index') }}" class="btn btn-primary align-self-start">
+          Xem báo cáo
+        </a>
+      </div>
+    </div>
+  </div>
+
   <div class="col-md-4">
     <div class="card shadow-sm border-0 h-100">
       <div class="card-body p-4 d-flex flex-column">
