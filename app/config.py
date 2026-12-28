@@ -2,6 +2,8 @@ import os
 
 from dotenv import load_dotenv
 
+from .utils.redis_url import resolve_celery_broker_url
+
 load_dotenv()
 
 
@@ -49,6 +51,7 @@ class Config:
     MAIL_PASSWORD = os.environ.get("MAIL_PASSWORD")
     MAIL_DEFAULT_SENDER = os.environ.get("MAIL_DEFAULT_SENDER")
 
+    REDIS_URL = os.environ.get("REDIS_URL", "").strip()
     REDIS_HOST = os.environ.get("REDIS_HOST", "localhost")
     REDIS_PORT = int(os.environ.get("REDIS_PORT", "6379"))
 
@@ -56,12 +59,16 @@ class Config:
     CLOUDINARY_API_KEY = os.environ.get("CLOUDINARY_API_KEY", "").strip()
     CLOUDINARY_API_SECRET = os.environ.get("CLOUDINARY_API_SECRET", "").strip()
 
-    CELERY_BROKER_URL = (
-        os.environ.get("CELERY_BROKER_URL", "").strip()
-        or f"redis://{REDIS_HOST}:{REDIS_PORT}/0"
+    CELERY_BROKER_URL = resolve_celery_broker_url(
+        os.environ.get("CELERY_BROKER_URL", ""),
+        REDIS_URL,
+        REDIS_HOST,
+        REDIS_PORT,
     )
     CELERY_TASK_ALWAYS_EAGER = False
     CELERY_TASK_EAGER_PROPAGATES = False
+
+    TRUST_PROXY_HEADERS = False
 
 
 class DevelopmentConfig(Config):
@@ -70,6 +77,8 @@ class DevelopmentConfig(Config):
 
 class ProductionConfig(Config):
     DEBUG = False
+    PREFERRED_URL_SCHEME = "https"
+    TRUST_PROXY_HEADERS = True
 
 
 class TestingConfig(Config):
