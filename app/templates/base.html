@@ -34,55 +34,113 @@
 
   <div class="{% if current_user.is_authenticated %}app-layout flex-grow-1{% endif %}">
     {% if current_user.is_authenticated %}
-      <aside class="app-sidebar border-end bg-white">
-        <nav class="d-flex flex-column gap-2 p-3 h-100" aria-label="Điều hướng chính">
+      <aside class="app-sidebar">
+        <nav class="d-flex flex-column gap-1 p-3 h-100" aria-label="Điều hướng chính">
+          <div class="sidebar-heading">Điều hướng</div>
           {% if role_name == 'ADMIN' %}
             <a class="sidebar-link{% if request.path == url_for('admin.index') %} active{% endif %}"
-               href="{{ url_for('admin.index') }}">Tổng quan</a>
+               href="{{ url_for('admin.index') }}">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+              <span>Tổng quan</span>
+            </a>
             <a class="sidebar-link{% if request.path.startswith(url_for('admin.staff')) %} active{% endif %}"
-               href="{{ url_for('admin.staff') }}">Quản lý nhân viên</a>
+               href="{{ url_for('admin.staff') }}">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span>Quản lý nhân viên</span>
+            </a>
             <a class="sidebar-link{% if request.path.startswith(url_for('admin.assignments')) %} active{% endif %}"
-               href="{{ url_for('admin.assignments') }}">Phân công HLV</a>
+               href="{{ url_for('admin.assignments') }}">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></svg>
+              <span>Phân công HLV</span>
+            </a>
             <a class="sidebar-link{% if request.path == url_for('admin.packages') %} active{% endif %}"
-               href="{{ url_for('admin.packages') }}">Quản lý gói tập</a>
+               href="{{ url_for('admin.packages') }}">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+              <span>Quản lý gói tập</span>
+            </a>
             <a class="sidebar-link{% if request.path == url_for('exercise.manage_exercises') %} active{% endif %}"
-               href="{{ url_for('exercise.manage_exercises') }}">Quản lý bài tập</a>
+               href="{{ url_for('exercise.manage_exercises') }}">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg>
+              <span>Quản lý bài tập</span>
+            </a>
             <a class="sidebar-link{% if request.path == url_for('report.index') %} active{% endif %}"
-               href="{{ url_for('report.index') }}">Báo cáo thống kê</a>
+               href="{{ url_for('report.index') }}">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-8M12 20V4M19 20v-9M3 20h18"/></svg>
+              <span>Báo cáo thống kê</span>
+            </a>
             <a class="sidebar-link{% if request.path == url_for('report.revenue') %} active{% endif %}"
-               href="{{ url_for('report.revenue') }}">Báo cáo doanh thu</a>
+               href="{{ url_for('report.revenue') }}">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>
+              <span>Báo cáo doanh thu</span>
+            </a>
             <a class="sidebar-link{% if request.path == url_for('admin.settings') %} active{% endif %}"
-               href="{{ url_for('admin.settings') }}">Cài đặt</a>
+               href="{{ url_for('admin.settings') }}">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>
+              <span>Cài đặt</span>
+            </a>
           {% elif role_name == 'RECEPTIONIST' %}
             <a class="sidebar-link{% if request.path == url_for('main.index') %} active{% endif %}"
-               href="{{ url_for('main.index') }}">Tổng quan</a>
+               href="{{ url_for('main.index') }}">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+              <span>Tổng quan</span>
+            </a>
             <a class="sidebar-link{% if request.path == url_for('counter.index') %} active{% endif %}"
-               href="{{ url_for('counter.index') }}">Đăng ký tại quầy</a>
+               href="{{ url_for('counter.index') }}">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19"/><path d="M6 15h4"/></svg>
+              <span>Đăng ký tại quầy</span>
+            </a>
           {% elif role_name == 'CASHIER' %}
             <a class="sidebar-link{% if request.path == url_for('main.index') %} active{% endif %}"
-               href="{{ url_for('main.index') }}">Tổng quan</a>
+               href="{{ url_for('main.index') }}">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+              <span>Tổng quan</span>
+            </a>
             <a class="sidebar-link{% if request.path == url_for('counter.index') %} active{% endif %}"
-               href="{{ url_for('counter.index') }}">Thu tiền tại quầy</a>
+               href="{{ url_for('counter.index') }}">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg>
+              <span>Thu tiền tại quầy</span>
+            </a>
             <a class="sidebar-link{% if request.path == url_for('counter.invoices') or request.path.startswith(url_for('counter.invoices') ~ '/') %} active{% endif %}"
-               href="{{ url_for('counter.invoices') }}">Tra cứu hóa đơn</a>
+               href="{{ url_for('counter.invoices') }}">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
+              <span>Tra cứu hóa đơn</span>
+            </a>
           {% elif role_name == 'TRAINER' %}
             <a class="sidebar-link{% if request.path == url_for('main.index') %} active{% endif %}"
-               href="{{ url_for('main.index') }}">Tổng quan</a>
+               href="{{ url_for('main.index') }}">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+              <span>Tổng quan</span>
+            </a>
             <a class="sidebar-link{% if request.path == url_for('workout.index') %} active{% endif %}"
-               href="{{ url_for('workout.index') }}">Kế hoạch tập luyện</a>
+               href="{{ url_for('workout.index') }}">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h6"/></svg>
+              <span>Kế hoạch tập luyện</span>
+            </a>
           {% elif role_name in ('MEMBER', 'CUSTOMER') %}
             <a class="sidebar-link{% if request.path == url_for('main.index') %} active{% endif %}"
-               href="{{ url_for('main.index') }}">Tổng quan</a>
+               href="{{ url_for('main.index') }}">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+              <span>Tổng quan</span>
+            </a>
             <a class="sidebar-link{% if request.path == url_for('package.index') %} active{% endif %}"
-               href="{{ url_for('package.index') }}">Gói tập</a>
+               href="{{ url_for('package.index') }}">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+              <span>Gói tập</span>
+            </a>
             {% if role_name == 'MEMBER' %}
               <a class="sidebar-link{% if request.path == url_for('workout.index') %} active{% endif %}"
-                 href="{{ url_for('workout.index') }}">Kế hoạch tập luyện</a>
+                 href="{{ url_for('workout.index') }}">
+                <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h6"/></svg>
+                <span>Kế hoạch tập luyện</span>
+              </a>
             {% endif %}
           {% endif %}
           <form method="POST" action="{{ url_for('auth.logout') }}" class="mt-auto pt-3">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="btn btn-success w-100 fw-semibold">Đăng xuất</button>
+            <button type="submit" class="sidebar-logout w-100">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+              <span>Đăng xuất</span>
+            </button>
           </form>
         </nav>
       </aside>
